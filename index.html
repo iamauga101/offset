@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="th" class="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ระบบประเมินราคาสิ่งพิมพ์ OFFSET (งานแผ่น & งานเล่ม)</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Prompt', 'Inter', 'sans-serif'],
+                    }
+                }
+            }
+        };
+    </script>
+    <!-- Google Fonts: Prompt -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Font Awesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Custom App Styles -->
+    <link rel="stylesheet" href="./assets/css/styles.css">
+</head>
+<body class="bg-slate-100 dark:bg-slate-950 text-slate-900 dark:text-slate-100 min-h-screen transition-colors duration-200">
+
+    <!-- Navbar & Tab Switcher Mount -->
+    <div id="navbarMount"></div>
+
+    <!-- Tab 1: Offset Sheet Estimator Mount -->
+    <main id="tabSheetMount" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6"></main>
+
+    <!-- Tab 2: Offset Book Estimator Mount -->
+    <main id="tabBookMount" class="hidden max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6"></main>
+
+    <!-- Tab 3: Configuration & JSON Settings Mount -->
+    <main id="tabSettingsMount" class="hidden max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6"></main>
+
+    <!-- Quotation Text Modal Mount -->
+    <div id="quoteModalMount"></div>
+
+    <!-- App Entry Point (Pure Client-Side ES6 MVC) -->
+    <script type="module" src="./src/app.js"></script>
+</body>
+</html>

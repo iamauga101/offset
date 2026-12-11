@@ -1,0 +1,174 @@
+{
+  "version": "2.0.0",
+  "general": {
+    "vatRatePct": 7,
+    "vatInclusiveMode": "preserveProfit",
+    "defaultMachineSelection": "AUTO",
+    "defaultProfitPct": 35,
+    "defaultProfitMethod": "margin",
+    "defaultWelfarePct": 0,
+    "defaultBleedCm": 0.6,
+    "defaultGripperCm": 1.0,
+    "defaultGripperEdge": "long",
+    "defaultReamRoundMode": "full"
+  },
+  "machineOrder": ["MOV", "ROLAND", "MO", "GTO"],
+  "machines": {
+    "MOV": {
+      "no": 1,
+      "name": "เครื่อง MOV ตัด 4 (4 สี)",
+      "isFourColorPress": true,
+      "setupRate": 1200,
+      "setupRatePerColorUnder4": 300,
+      "runningRate": 450,
+      "minRuns": 3000,
+      "defaultPressSize": "18x25",
+      "maxSheetW": 18,
+      "maxSheetL": 25,
+      "inkRefW": 18,
+      "inkRefL": 25,
+      "plateMarginMm": 0,
+      "defaultSetupWasteFlat": 180,
+      "defaultSetupWastePerColorUnder4": 65,
+      "defaultRunningWastePct": 3,
+      "plates": [
+        { "id": "mov_std", "name": "Plate ตัด 4 (650x550 mm)", "price": 250, "wMm": 650, "lMm": 550 },
+        { "id": "mov_sp", "name": "Plate ตัด 4 พิเศษ (670x560 mm)", "price": 250, "wMm": 670, "lMm": 560 }
+      ]
+    },
+    "ROLAND": {
+      "no": 2,
+      "name": "เครื่อง ROLAND ตัด 2 (1 สี)",
+      "isFourColorPress": false,
+      "setupRate": 500,
+      "runningRate": 300,
+      "minRuns": 3000,
+      "defaultPressSize": "25x36",
+      "maxSheetW": 25,
+      "maxSheetL": 36,
+      "inkRefW": 25,
+      "inkRefL": 36,
+      "plateMarginMm": 0,
+      "defaultSetupWastePerColor": 120,
+      "defaultRunningWastePct": 4,
+      "plates": [
+        { "id": "r_std", "name": "Plate ตัด 2 (925x740 mm)", "price": 600, "wMm": 925, "lMm": 740 },
+        { "id": "r_sp", "name": "Plate ตัด 2 พิเศษ (1,040x800 mm)", "price": 600, "wMm": 1040, "lMm": 800 }
+      ]
+    },
+    "MO": {
+      "no": 3,
+      "name": "เครื่อง MO ตัด 4 (1 สี)",
+      "isFourColorPress": false,
+      "setupRate": 350,
+      "runningRate": 180,
+      "minRuns": 2000,
+      "defaultPressSize": "18x25",
+      "maxSheetW": 18,
+      "maxSheetL": 25,
+      "inkRefW": 18,
+      "inkRefL": 25,
+      "plateMarginMm": 0,
+      "defaultSetupWastePerColor": 75,
+      "defaultRunningWastePct": 2.5,
+      "plates": [
+        { "id": "mo_std", "name": "Plate ตัด 4 (650x550 mm)", "price": 250, "wMm": 650, "lMm": 550 },
+        { "id": "mo_sp", "name": "Plate ตัด 4 พิเศษ (670x560 mm)", "price": 250, "wMm": 670, "lMm": 560 }
+      ]
+    },
+    "GTO": {
+      "no": 4,
+      "name": "เครื่อง GTO ตัด 5 (1 สี)",
+      "isFourColorPress": false,
+      "setupRate": 200,
+      "runningRate": 120,
+      "minRuns": 1000,
+      "defaultPressSize": "15x22",
+      "maxSheetW": 15,
+      "maxSheetL": 22,
+      "inkRefW": 15,
+      "inkRefL": 22,
+      "plateMarginMm": 0,
+      "defaultSetupWastePerColor": 40,
+      "defaultRunningWastePct": 2,
+      "plates": [
+        { "id": "gto_5", "name": "Plate ตัด 5 (450x380 mm)", "price": 200, "wMm": 450, "lMm": 380 },
+        { "id": "gto_5sp", "name": "Plate ตัด 5 พิเศษ (525x459 mm)", "price": 200, "wMm": 525, "lMm": 459 },
+        { "id": "gto_8", "name": "Plate ตัด 8 (456x279 mm)", "price": 150, "wMm": 456, "lMm": 279 },
+        { "id": "gto_11", "name": "Plate ตัด 11 (381x254 mm)", "price": 100, "wMm": 381, "lMm": 254 }
+      ]
+    }
+  },
+  "inkLevels": [
+    { "id": "ink1", "name": "งานพื้นทึบ 70-100% - ปก, โปสเตอร์, กล่อง", "rate": 60 },
+    { "id": "ink2", "name": "งานมีรูปภาพปานกลาง 30-70% - แผ่นพับ, ใบปลิว, แคตตาล็อก", "rate": 40 },
+    { "id": "ink3", "name": "งานมีรูปภาพเล็กน้อย 10-30%", "rate": 25 },
+    { "id": "ink4", "name": "งานตัวหนังสือล้วน - เนื้อในหนังสือ", "rate": 15 }
+  ],
+  "paperCatalog": [
+    { "id": "art_105", "name": "อาร์ตมัน/ด้าน 105 แกรม", "gsm": 105, "thicknessMm": 0.095, "factorySize": "25x36", "reamPrice": 1200 },
+    { "id": "art_120", "name": "อาร์ตมัน/ด้าน 120 แกรม", "gsm": 120, "thicknessMm": 0.11, "factorySize": "25x36", "reamPrice": 1350 },
+    { "id": "art_130", "name": "อาร์ตมัน/ด้าน 130 แกรม", "gsm": 130, "thicknessMm": 0.12, "factorySize": "25x36", "reamPrice": 1450 },
+    { "id": "art_160", "name": "อาร์ตมัน/ด้าน 160 แกรม", "gsm": 160, "thicknessMm": 0.15, "factorySize": "25x36", "reamPrice": 1850 },
+    { "id": "card_210", "name": "อาร์ตการ์ด 210 แกรม", "gsm": 210, "thicknessMm": 0.23, "factorySize": "25x36", "reamPrice": 2400 },
+    { "id": "card_250", "name": "อาร์ตการ์ด 250 แกรม", "gsm": 250, "thicknessMm": 0.28, "factorySize": "25x36", "reamPrice": 2850 },
+    { "id": "card_300", "name": "อาร์ตการ์ด 300 แกรม", "gsm": 300, "thicknessMm": 0.35, "factorySize": "25x36", "reamPrice": 3400 },
+    { "id": "green_75", "name": "ถนอมสายตา (Green Read) 75 แกรม", "gsm": 75, "thicknessMm": 0.10, "factorySize": "24x35", "reamPrice": 980 },
+    { "id": "bond_70", "name": "ปอนด์ขาว 70 แกรม", "gsm": 70, "thicknessMm": 0.09, "factorySize": "24x35", "reamPrice": 850 },
+    { "id": "bond_80", "name": "ปอนด์ขาว 80 แกรม", "gsm": 80, "thicknessMm": 0.10, "factorySize": "24x35", "reamPrice": 950 },
+    { "id": "bond_100", "name": "ปอนด์ขาว 100 แกรม", "gsm": 100, "thicknessMm": 0.125, "factorySize": "24x35", "reamPrice": 1180 }
+  ],
+  "paperSizes": {
+    "jobSizePresets": [
+      { "value": "21x29.7", "label": "A4 (21 x 29.7 ซม.)" },
+      { "value": "14.8x21", "label": "A5 (14.8 x 21 ซม.)" },
+      { "value": "18.2x25.7", "label": "B5 (18.2 x 25.7 ซม.)" },
+      { "value": "19x26", "label": "หนังสือ 8 หน้ายกพิเศษ (19 x 26 ซม.)" },
+      { "value": "29.7x42", "label": "A3 (29.7 x 42 ซม.)" },
+      { "value": "42x59.4", "label": "A2 (42 x 59.4 ซม.)" },
+      { "value": "9x5.5", "label": "นามบัตร (9 x 5.5 ซม.)" }
+    ],
+    "factoryPresets": [
+      { "value": "25x36", "label": "25 x 36 นิ้ว (มาตรฐานตัด 4 / ตัด 2)" },
+      { "value": "24x35", "label": "24 x 35 นิ้ว (มาตรฐานกระดาษปอนด์/ถนอมสายตา)" },
+      { "value": "31x43", "label": "31 x 43 นิ้ว (แผ่นใหญ่)" },
+      { "value": "28x40", "label": "28 x 40 นิ้ว" }
+    ],
+    "pressPresets": [
+      { "value": "18x25", "label": "ตัด 4 (18 x 25 นิ้ว) - MOV / MO" },
+      { "value": "17.5x24", "label": "ตัด 4 (17.5 x 24 นิ้ว) - MOV / MO" },
+      { "value": "21.5x31", "label": "ตัด 4 พิเศษ (21.5 x 31 นิ้ว)" },
+      { "value": "25x36", "label": "ตัด 2 (25 x 36 นิ้ว) - ROLAND" },
+      { "value": "24x35", "label": "ตัด 2 (24 x 35 นิ้ว) - ROLAND" },
+      { "value": "15x22", "label": "ตัด 5 / ตัด 6 (15 x 22 นิ้ว) - GTO" },
+      { "value": "12x18", "label": "ตัด 6 (12 x 18 นิ้ว) - GTO" }
+    ]
+  },
+  "bookSettings": {
+    "coverCoatingWasteSheets": 50,
+    "sectionSetupWastePerSig": 50,
+    "bindingWastePerSig": 40,
+    "foldingRatePerSigPer1000": 150,
+    "foldingMinCharge": 300,
+    "bindingTypes": {
+      "saddleStitch": {
+        "name": "เย็บมุงหลังคา",
+        "hasSpine": false,
+        "ratePerBook": 1.5,
+        "minCharge": 500
+      },
+      "perfectBind": {
+        "name": "ไสกาว",
+        "hasSpine": true,
+        "ratePerBook": 4.0,
+        "minCharge": 1500
+      },
+      "threadSewn": {
+        "name": "เย็บกี่ไสกาว",
+        "hasSpine": true,
+        "ratePerBook": 8.0,
+        "minCharge": 3000
+      }
+    }
+  }
+}

@@ -1,0 +1,13 @@
+# macOS
+.DS_Store
+
+# Editor & Temporary files
+*.swp
+*.swo
+*~
+.vscode/
+.idea/
+
+# Optional local overrides / logs
+*.log
+node_modules/

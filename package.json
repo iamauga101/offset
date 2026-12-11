@@ -1,0 +1,10 @@
+{
+  "name": "offset-print-estimator",
+  "version": "2.0.0",
+  "description": "Pure Client-Side JavaScript MVC Web App for Offset Sheet & Book Print Cost Estimation",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test tests/models.test.mjs"
+  }
+}
