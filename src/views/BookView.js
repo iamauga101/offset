@@ -470,42 +470,10 @@ export class BookView {
 
                     <div class="p-5 sm:p-6 space-y-4">
                         <h3 class="text-sm font-bold text-slate-900 dark:text-white border-b border-slate-200 dark:border-slate-800 pb-2">
-                            <i class="fa-solid fa-layer-group text-indigo-500 mr-2"></i>สรุปต้นทุนแยก 4 หมวด (ปก & เนื้อใน)
+                            <i class="fa-solid fa-layer-group text-indigo-500 mr-2"></i>สรุปต้นทุนแยกตามชิ้นส่วน (ปก / เนื้อใน / หลังพิมพ์)
                         </h3>
 
-                        <div class="space-y-3 text-sm">
-                            <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700/70">
-                                <div class="flex justify-between font-semibold">
-                                    <span>1. หมวดค่ากระดาษรวม</span>
-                                    <span id="bk_catPaperTotal">฿0.00</span>
-                                </div>
-                                <div id="bk_catPaperLines" class="mt-1.5 space-y-1 text-xs text-slate-600 dark:text-slate-300"></div>
-                            </div>
-
-                            <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700/70">
-                                <div class="flex justify-between font-semibold">
-                                    <span>2. หมวดค่าแม่พิมพ์ (Plate) รวม</span>
-                                    <span id="bk_catPlateTotal">฿0.00</span>
-                                </div>
-                                <div id="bk_catPlateLines" class="mt-1.5 space-y-1 text-xs text-slate-600 dark:text-slate-300"></div>
-                            </div>
-
-                            <div class="p-3 rounded-xl bg-blue-50/60 dark:bg-blue-950/30 border border-blue-200/70 dark:border-blue-800/60">
-                                <div class="flex justify-between font-bold text-blue-900 dark:text-blue-200">
-                                    <span>3. หมวดค่าพิมพ์ OFFSET รวม</span>
-                                    <span id="bk_catPressTotal">฿0.00</span>
-                                </div>
-                                <div id="bk_catPressLines" class="mt-1.5 space-y-1 text-xs text-slate-700 dark:text-slate-200"></div>
-                            </div>
-
-                            <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700/70">
-                                <div class="flex justify-between font-semibold">
-                                    <span>4. งานหลังพิมพ์ พับ & เข้าเล่ม</span>
-                                    <span id="bk_catPostTotal">฿0.00</span>
-                                </div>
-                                <p id="bk_catPostDesc" class="mt-1 text-xs text-slate-600 dark:text-slate-300">-</p>
-                            </div>
-                        </div>
+                        <div id="bk_componentBreakdownList" class="space-y-3 text-xs"></div>
 
                         <div class="pt-3 border-t border-slate-200 dark:border-slate-800 space-y-2 text-sm">
                             <div class="flex justify-between"><span>รวมต้นทุนทั้งสิ้น</span><span id="bk_sumCost" class="font-semibold">฿0.00</span></div>
@@ -938,9 +906,11 @@ export class BookView {
         this._renderCanvasPreview(result, state);
 
         if (!result.valid) {
-            ['#bk_totalCostTop', '#bk_grandTotalTop', '#bk_catPaperTotal', '#bk_catPlateTotal',
-             '#bk_catPressTotal', '#bk_catPostTotal', '#bk_sumCost', '#bk_sumProfit', '#bk_sumPreVat', '#bk_sumVat'
+            ['#bk_totalCostTop', '#bk_grandTotalTop',
+             '#bk_sumCost', '#bk_sumProfit', '#bk_sumPreVat', '#bk_sumVat'
             ].forEach(sel => setTxt(sel, '—'));
+            const listEl = q('#bk_componentBreakdownList');
+            if (listEl) listEl.innerHTML = `<div class="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 text-xs">ยังคำนวณต้นทุนไม่ได้ กรุณาตรวจสอบคำเตือนด้านบน</div>`;
             return;
         }
 
@@ -957,44 +927,90 @@ export class BookView {
         setTxt('#bk_bindingAutoHint', `เรทออโต้ ฿${bt.ratePerBook}/เล่ม ขั้นต่ำ ฿${bt.minCharge} = ${formatMoney(cat.postPress.autoBindingCost)}`);
         setTxt('#bk_bindingSubText', `คิดค่าเข้าเล่ม: ${formatMoney(cat.postPress.totalBindingCost)}`);
 
-        // 4-Category Detailed Breakdown Lines
+        // Component-grouped Breakdown Cards (matching LINE internal summary 1-to-1)
+        const cardsHtml = [];
         const covEv = result.coverResult?.eval;
-        const paperLines = [];
-        const plateLines = [];
-        const pressLines = [];
-
         if (state.cover.enabled && covEv) {
-            paperLines.push(`<div class="flex justify-between"><span>• ส่วนปก (${escapeHtml(state.cover.paperName)} • ${covEv.billableReams.toFixed(2)} รีม):</span><span>${formatMoney(covEv.totalPaperCost)}</span></div>`);
-            plateLines.push(`<div class="flex justify-between"><span>• ส่วนปก (${covEv.totalPlates} เพลท × ฿${formatBaht(covEv.plateUnitPrice)}):</span><span>${formatMoney(covEv.totalPlateCost)}</span></div>`);
-            pressLines.push(`<div class="flex justify-between"><span>• ส่วนปก (${covEv.machineKey} • Q=${formatInt(covEv.billableQ)}):</span><span>${formatMoney(covEv.totalPressCost)}</span></div>`);
+            cardsHtml.push(`
+                <div class="p-3 rounded-xl bg-indigo-50/50 dark:bg-indigo-950/30 border border-indigo-200/70 dark:border-indigo-800/60 space-y-1.5">
+                    <div class="flex justify-between font-bold text-indigo-900 dark:text-indigo-200 text-sm">
+                        <span>▸ ส่วนปก (${escapeHtml(covEv.machineKey)})</span>
+                        <span>${formatMoney(covEv.componentTotalCost)}</span>
+                    </div>
+                    <div class="text-[11px] text-slate-600 dark:text-slate-300">
+                        ${escapeHtml(state.cover.paperName)} (${state.cover.factoryW}×${state.cover.factoryL}" → ${covEv.pressW_in}×${covEv.pressL_in}" • วาง ${covEv.jobsPerPress} ปก/แผ่น)
+                    </div>
+                    <div class="pl-2.5 border-l-2 border-indigo-300 dark:border-indigo-700 space-y-1 text-[11px] text-slate-700 dark:text-slate-200">
+                        <div class="flex justify-between"><span>1. ค่ากระดาษ (${covEv.billableReams.toFixed(2)} รีม • ${formatInt(covEv.totalPressSheets)} แผ่น):</span><span class="font-medium">${formatMoney(covEv.totalPaperCost)}</span></div>
+                        <div class="flex justify-between"><span>2. ค่าเพลท (${covEv.totalPlates} แผ่น × ฿${formatInt(covEv.plateUnitPrice)}):</span><span class="font-medium">${formatMoney(covEv.totalPlateCost)}</span></div>
+                        <div class="flex justify-between"><span>3. ค่าพิมพ์ (Q=${formatInt(covEv.billableQ)}):</span><span class="font-medium">${formatMoney(covEv.totalPressCost)}</span></div>
+                        <div class="text-[10px] text-slate-500 dark:text-slate-400">└ ตั้ง ${formatMoney(covEv.setupCost)} + วิ่ง ${formatMoney(covEv.runningCost)} + หมึก ${formatMoney(covEv.inkCost)}</div>
+                    </div>
+                </div>
+            `);
         }
 
         result.sectionResults.forEach((sr, i) => {
             const ev = sr.eval;
-            const tag = `เนื้อใน #${i + 1}`;
-            paperLines.push(`<div class="flex justify-between"><span>• ${tag} (${escapeHtml(sr.section.paperName)} • ${ev.billableReams.toFixed(2)} รีม):</span><span>${formatMoney(ev.totalPaperCost)}</span></div>`);
-            plateLines.push(`<div class="flex justify-between"><span>• ${tag} (${ev.sigPlan.totalFoldingSigsPerBook} ยก • รวม ${ev.totalPlates} เพลท):</span><span>${formatMoney(ev.totalPlateCost)}</span></div>`);
-            pressLines.push(`<div class="flex justify-between"><span>• ${tag} (${ev.machineKey} • ${ev.sigPlan.totalFoldingSigsPerBook} ยก):</span><span>${formatMoney(ev.totalPressCost)}</span></div>`);
+            const sec = sr.section;
+            const sp = ev.sigPlan;
+            const sigDesc = [];
+            if (sp.fullSignatures > 0) sigDesc.push(`${sp.fullSignatures} ยกเต็ม`);
+            sp.partialSignatures.forEach(ps => sigDesc.push(`เศษ ${ps.pages} หน้า`));
+
+            cardsHtml.push(`
+                <div class="p-3 rounded-xl bg-emerald-50/50 dark:bg-emerald-950/30 border border-emerald-200/70 dark:border-emerald-800/60 space-y-1.5">
+                    <div class="flex justify-between font-bold text-emerald-900 dark:text-emerald-200 text-sm">
+                        <span>▸ เนื้อใน #${i + 1}: ${escapeHtml(sec.name)} (${ev.machineKey})</span>
+                        <span>${formatMoney(ev.componentTotalCost)}</span>
+                    </div>
+                    <div class="text-[11px] text-slate-600 dark:text-slate-300">
+                        ${sec.pages} หน้า • ${sec.colors} สี • ${escapeHtml(sec.paperName)} (${sec.factoryW}×${sec.factoryL}" → ${ev.pressW_in}×${ev.pressL_in}" • ${sp.pagesPerFullSig} หน้า/ยก: ${sigDesc.join(' + ')})
+                    </div>
+                    <div class="pl-2.5 border-l-2 border-emerald-300 dark:border-emerald-700 space-y-1 text-[11px] text-slate-700 dark:text-slate-200">
+                        <div class="flex justify-between"><span>1. ค่ากระดาษ (${ev.billableReams.toFixed(2)} รีม • ${formatInt(ev.totalPressSheets)} แผ่น):</span><span class="font-medium">${formatMoney(ev.totalPaperCost)}</span></div>
+                        <div class="flex justify-between"><span>2. ค่าเพลท (${ev.totalPlates} แผ่น × ฿${formatInt(ev.plateUnitPrice)}):</span><span class="font-medium">${formatMoney(ev.totalPlateCost)}</span></div>
+                        <div class="flex justify-between"><span>3. ค่าพิมพ์ (${sp.totalFoldingSigsPerBook} ยก | Q=${formatInt(ev.billableQPerFullSig)}/ยก):</span><span class="font-medium">${formatMoney(ev.totalPressCost)}</span></div>
+                        <div class="text-[10px] text-slate-500 dark:text-slate-400">└ ตั้ง ${formatMoney(ev.setupCost)} + วิ่ง ${formatMoney(ev.runningCost)} + หมึก ${formatMoney(ev.inkCost)}</div>
+                    </div>
+                </div>
+            `);
         });
 
-        setTxt('#bk_catPaperTotal', formatMoney(cat.paper.total));
-        if (q('#bk_catPaperLines')) q('#bk_catPaperLines').innerHTML = paperLines.join('');
+        const postItemRows = [];
+        if (cat.postPress.costArtwork > 0) {
+            postItemRows.push(`<div class="flex justify-between"><span>• ค่าออกแบบ / จัดอาร์ตเวิร์ค:</span><span class="font-medium">${formatMoney(cat.postPress.costArtwork)}</span></div>`);
+        }
+        if (cat.postPress.totalCoverCoatingCost > 0) {
+            postItemRows.push(`<div class="flex justify-between"><span>• ค่าเคลือบปก (${escapeHtml(state.coverCoatingDetail || 'เคลือบปก')}):</span><span class="font-medium">${formatMoney(cat.postPress.totalCoverCoatingCost)}</span></div>`);
+        }
+        if (cat.postPress.totalFoldingCost > 0) {
+            postItemRows.push(`<div class="flex justify-between"><span>• ค่าพับเนื้อใน (${result.totalFoldingSigsPerBook} ยก):</span><span class="font-medium">${formatMoney(cat.postPress.totalFoldingCost)}</span></div>`);
+        }
+        if (cat.postPress.totalBindingCost > 0) {
+            postItemRows.push(`<div class="flex justify-between"><span>• ค่าเข้าเล่ม (${escapeHtml(bt.name)}):</span><span class="font-medium">${formatMoney(cat.postPress.totalBindingCost)}</span></div>`);
+        }
+        cat.postPress.customItems.forEach(ci => {
+            if (ci.total > 0) {
+                const u = ci.mode === 'unit' ? ` (${formatMoney(ci.price)} × ${formatInt(result.bookQty)})` : '';
+                postItemRows.push(`<div class="flex justify-between"><span>• ${escapeHtml(ci.name)}${u}:</span><span class="font-medium">${formatMoney(ci.total)}</span></div>`);
+            }
+        });
 
-        setTxt('#bk_catPlateTotal', formatMoney(cat.plate.total));
-        if (q('#bk_catPlateLines')) q('#bk_catPlateLines').innerHTML = plateLines.join('');
+        cardsHtml.push(`
+            <div class="p-3 rounded-xl bg-amber-50/50 dark:bg-amber-950/20 border border-amber-200/70 dark:border-amber-800/60 space-y-1.5">
+                <div class="flex justify-between font-bold text-amber-900 dark:text-amber-200 text-sm">
+                    <span>▸ 4. งานหลังพิมพ์ พับ & เข้าเล่ม</span>
+                    <span>${formatMoney(cat.postPress.total)}</span>
+                </div>
+                ${postItemRows.length
+                    ? `<div class="pl-2.5 border-l-2 border-amber-300 dark:border-amber-700 space-y-1 text-[11px] text-slate-700 dark:text-slate-200">${postItemRows.join('')}</div>`
+                    : `<div class="text-[11px] text-slate-400">ไม่มีค่าใช้จ่ายเพิ่มเติม</div>`}
+            </div>
+        `);
 
-        setTxt('#bk_catPressTotal', formatMoney(cat.press.total));
-        if (q('#bk_catPressLines')) q('#bk_catPressLines').innerHTML = pressLines.join('');
-
-        setTxt('#bk_catPostTotal', formatMoney(cat.postPress.total));
-        const postParts = [
-            `เคลือบปก ${formatMoney(cat.postPress.totalCoverCoatingCost)}`,
-            `พับเนื้อใน ${formatMoney(cat.postPress.totalFoldingCost)}`,
-            `เข้าเล่ม ${formatMoney(cat.postPress.totalBindingCost)}`
-        ];
-        if (cat.postPress.costArtwork > 0) postParts.push(`Artwork ${formatMoney(cat.postPress.costArtwork)}`);
-        cat.postPress.customItems.forEach(i => { if (i.total > 0) postParts.push(`${i.name} ${formatMoney(i.total)}`); });
-        setTxt('#bk_catPostDesc', postParts.join(' + '));
+        const listEl = q('#bk_componentBreakdownList');
+        if (listEl) listEl.innerHTML = cardsHtml.join('');
 
         // Pricing & Profit comparison
         const pr = result.pricing;

@@ -644,37 +644,80 @@ export class BookEstimatorModel {
                     `• ยอดสุทธิรวมทั้งสิ้น: ${formatMoney(act.netTotal)} (เล่มละ ${formatMoney(act.unitNet)})`
                 ];
 
-        // Internal breakdown lines
-        const paperDetailLines = [];
-        const plateDetailParts = [];
-        const pressDetailLines = [];
+        // Custom post-press spec names for quotation header
+        const customSpecNames = categories.postPress.customItems
+            .filter(ci => ci.total > 0)
+            .map(ci => ci.name);
+
+        // Component-grouped internal breakdown blocks (Cover -> Inner Sections -> Post-Press & Binding)
+        const componentBlocks = [];
 
         if (s.cover.enabled && coverResult?.eval) {
             const ce = coverResult.eval;
-            paperDetailLines.push(`   └ ปก: ${ce.billableReams.toFixed(2)} รีม (${formatMoney(ce.totalPaperCost)}) | วาง ${ce.jobsPerPress} ปก/แผ่น`);
-            plateDetailParts.push(`ปก: ${ce.totalPlates} เพลท (${formatMoney(ce.totalPlateCost)})`);
-            pressDetailLines.push(`   └ ปก (${ce.machineKey} • Q=${formatInt(ce.billableQ)}): ${formatMoney(ce.totalPressCost)}`);
+            componentBlocks.push([
+                `▸ [ส่วนปก]`,
+                `• เครื่องพิมพ์: ${ce.machineName}`,
+                `• กระดาษ: ${s.cover.paperName} (โรงงาน ${s.cover.factoryW}×${s.cover.factoryL}" → แผ่นตัด ${ce.pressW_in}×${ce.pressL_in}" | วาง ${ce.jobsPerPress} ปก/แผ่น)`,
+                `1. ค่ากระดาษ: ${formatMoney(ce.totalPaperCost)}`,
+                `   └ พิมพ์จริง ${formatInt(ce.netPressSheets)} + เผื่อเสีย ${formatInt(ce.totalWasteSheets)} = ${formatInt(ce.totalPressSheets)} แผ่น (เบิก ${ce.billableReams.toFixed(2)} รีม @ ฿${formatInt(s.cover.paperReamPrice)})`,
+                `2. ค่าแม่พิมพ์ (Plate): ${formatMoney(ce.totalPlateCost)}`,
+                `   └ ${ce.selectedPlate.name} × ${ce.totalPlates} แผ่น (@ ฿${formatInt(ce.plateUnitPrice)})`,
+                `3. ค่าพิมพ์ OFFSET (Q = ${formatInt(ce.billableQ)} รอบ): ${formatMoney(ce.totalPressCost)}`,
+                `   └ ตั้งเครื่อง ${formatMoney(ce.setupCost)} + วิ่ง ${formatMoney(ce.runningCost)} + หมึก ${formatMoney(ce.inkCost)}`,
+                `• รวมต้นทุนส่วนปก: ${formatMoney(ce.componentTotalCost)}`
+            ].join('\n'));
         }
 
         sectionResults.forEach((sr, i) => {
             const ev = sr.eval;
+            const sec = sr.section;
             const sp = ev.sigPlan;
             const sigDesc = [];
             if (sp.fullSignatures > 0) sigDesc.push(`${sp.fullSignatures} ยกเต็ม`);
-            sp.partialSignatures.forEach(ps => sigDesc.push(`เศษ ${ps.pages} หน้า`));
-            paperDetailLines.push(`   └ เนื้อใน #${i + 1}: ${ev.billableReams.toFixed(2)} รีม (${formatMoney(ev.totalPaperCost)}) | ${sp.pagesPerFullSig} หน้า/ยก (${sigDesc.join(' + ')})`);
-            plateDetailParts.push(`เนื้อใน #${i + 1}: ${ev.totalPlates} เพลท (${formatMoney(ev.totalPlateCost)})`);
-            pressDetailLines.push(`   └ เนื้อใน #${i + 1} (${ev.machineKey} • ${sp.totalFoldingSigsPerBook} ยก): ${formatMoney(ev.totalPressCost)}`);
+            sp.partialSignatures.forEach(ps => {
+                sigDesc.push(`เศษ ${ps.pages} หน้า ${ps.method === 'workAndTurn' ? 'กลับในตัว' : 'กลับนอก'}`);
+            });
+
+            componentBlocks.push([
+                `▸ [เนื้อใน #${i + 1}: ${sec.name} — ${sec.pages} หน้า | ${sec.colors} สี]`,
+                `• เครื่องพิมพ์: ${ev.machineName}`,
+                `• กระดาษ: ${sec.paperName} (โรงงาน ${sec.factoryW}×${sec.factoryL}" → แผ่นตัด ${ev.pressW_in}×${ev.pressL_in}" | ${sp.pagesPerFullSig} หน้า/ยก: ${sigDesc.join(' + ')})`,
+                `1. ค่ากระดาษ: ${formatMoney(ev.totalPaperCost)}`,
+                `   └ พิมพ์จริง ${formatInt(ev.totalNetPressSheets)} + เผื่อเสีย/พับ ${formatInt(ev.totalWasteSheets)} = ${formatInt(ev.totalPressSheets)} แผ่น (เบิก ${ev.billableReams.toFixed(2)} รีม @ ฿${formatInt(sec.paperReamPrice)})`,
+                `2. ค่าแม่พิมพ์ (Plate): ${formatMoney(ev.totalPlateCost)}`,
+                `   └ ${ev.selectedPlate.name} × ${ev.totalPlates} แผ่น (@ ฿${formatInt(ev.plateUnitPrice)})`,
+                `3. ค่าพิมพ์ OFFSET (${sp.totalFoldingSigsPerBook} ยก | Q = ${formatInt(ev.billableQPerFullSig)} รอบ/ยก): ${formatMoney(ev.totalPressCost)}`,
+                `   └ ตั้งเครื่อง ${formatMoney(ev.setupCost)} + วิ่ง ${formatMoney(ev.runningCost)} + หมึก ${formatMoney(ev.inkCost)}`,
+                `• รวมต้นทุนเนื้อใน #${i + 1}: ${formatMoney(ev.componentTotalCost)}`
+            ].join('\n'));
         });
 
-        const postCostParts = [];
-        if (totalCoverCoatingCost > 0) postCostParts.push(`เคลือบปก ${formatMoney(totalCoverCoatingCost)}`);
-        if (categories.postPress.totalFoldingCost > 0) postCostParts.push(`พับ ${totalFoldingSigsPerBook} ยก ${formatMoney(categories.postPress.totalFoldingCost)}`);
-        if (categories.postPress.totalBindingCost > 0) postCostParts.push(`${bindingSpec.name} ${formatMoney(categories.postPress.totalBindingCost)}`);
-        if (categories.postPress.costArtwork > 0) postCostParts.push(`Artwork ${formatMoney(categories.postPress.costArtwork)}`);
+        const postDetailLines = [];
+        if (categories.postPress.costArtwork > 0) {
+            postDetailLines.push(`   • ค่าออกแบบ / จัดอาร์ตเวิร์ค: ${formatMoney(categories.postPress.costArtwork)}`);
+        }
+        if (totalCoverCoatingCost > 0) {
+            const covCoatNote = s.coverCoatingDetail ? ` (${s.coverCoatingDetail})` : '';
+            postDetailLines.push(`   • ค่าเคลือบปก${covCoatNote}: ${formatMoney(totalCoverCoatingCost)}`);
+        }
+        if (categories.postPress.totalFoldingCost > 0) {
+            postDetailLines.push(`   • ค่าพับเนื้อใน (${totalFoldingSigsPerBook} ยก): ${formatMoney(categories.postPress.totalFoldingCost)}`);
+        }
+        if (categories.postPress.totalBindingCost > 0) {
+            postDetailLines.push(`   • ค่าเข้าเล่ม (${bindingSpec.name}): ${formatMoney(categories.postPress.totalBindingCost)}`);
+        }
         categories.postPress.customItems.forEach(ci => {
-            if (ci.total > 0) postCostParts.push(`${ci.name} ${formatMoney(ci.total)}`);
+            if (ci.total > 0) {
+                const unitInfo = ci.mode === 'unit' ? ` (${formatMoney(ci.price)} × ${formatInt(bookQty)} เล่ม)` : '';
+                postDetailLines.push(`   • ${ci.name}${unitInfo}: ${formatMoney(ci.total)}`);
+            }
         });
+
+        componentBlocks.push([
+            `▸ [งานหลังพิมพ์ พับ & เข้าเล่ม]`,
+            `4. รวมงานหลังพิมพ์ & อื่นๆ: ${formatMoney(categories.postPress.total)}`,
+            ...postDetailLines
+        ].join('\n'));
 
         const internalText = [
             `📚 สรุปประเมินราคาภายใน (งานเล่ม) | OFFSET Print By TJ Print`,
@@ -686,17 +729,13 @@ export class BookEstimatorModel {
             `• จำนวนผลิต: ${formatInt(bookQty)} เล่ม | เนื้อในรวม: ${totalBookPages} หน้า`,
             covLine,
             ...secLines,
+            ...(customSpecNames.length ? [`• งานพิเศษเพิ่มเติม: ${customSpecNames.join(', ')}`] : []),
             `━━━━━━━━━━━━━━━━━━━━`,
             `🏭 ข้อมูลผลิต & ต้นทุนภายใน`,
-            `1. หมวดค่ากระดาษรวม: ${formatMoney(categories.paper.total)}`,
-            ...paperDetailLines,
-            `2. หมวดค่าแม่พิมพ์ (Plate) รวม: ${formatMoney(categories.plate.total)}`,
-            `   └ ${plateDetailParts.join(' | ')}`,
-            `3. หมวดค่าพิมพ์ OFFSET รวม: ${formatMoney(categories.press.total)}`,
-            ...pressDetailLines,
-            `4. หมวดหลังพิมพ์ พับ & เข้าเล่ม: ${formatMoney(categories.postPress.total)}`,
-            ...(postCostParts.length ? [`   └ ${postCostParts.join(' + ')}`] : []),
-            `💵 รวมต้นทุนผลิต: ${formatMoney(pricing.totalCost)} (เฉลี่ย ${formatMoney(pricing.costPerUnit)} / เล่ม)`,
+            '',
+            componentBlocks.join('\n\n'),
+            '',
+            `💵 รวมต้นทุนผลิตทั้งหมด: ${formatMoney(pricing.totalCost)} (เฉลี่ย ${formatMoney(pricing.costPerUnit)} / เล่ม)`,
             `━━━━━━━━━━━━━━━━━━━━`,
             `📊 โครงสร้างราคา (ภายใน)`,
             `• วิธีคิดกำไร: ${act.method === 'margin' ? 'Margin' : 'Markup'} ${pricing.profitPct}% -> กำไรสุทธิ +${formatMoney(act.profitAmount)}`,
@@ -715,6 +754,7 @@ export class BookEstimatorModel {
             `• จำนวนหน้ารวมเนื้อใน: ${totalBookPages} หน้า`,
             covLine,
             ...secLines,
+            ...(customSpecNames.length ? [`• งานพิเศษเพิ่มเติม: ${customSpecNames.join(', ')}`] : []),
             `• จำนวนผลิต: ${formatInt(bookQty)} เล่ม`,
             `━━━━━━━━━━━━━━━━━━━━`,
             `💰 สรุปราคาเสนอขาย (${vatModeTitle})`,
