@@ -53,7 +53,7 @@ export class NavbarView {
                         </div>
                         <div>
                             <h1 class="text-base sm:text-xl font-bold text-slate-900 dark:text-white leading-tight">
-                                OFFSET Print Estimator
+                                OFFSET Print By TJ Print
                             </h1>
                             <p class="text-xs text-slate-500 dark:text-slate-400 hidden sm:block">
                                 ระบบประเมินราคาสิ่งพิมพ์ออฟเซ็ทครบวงจร (แบบแผ่น & แบบเล่ม)
