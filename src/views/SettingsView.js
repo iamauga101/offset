@@ -6,8 +6,9 @@
 
 import { escapeHtml } from '../utils/formatters.js';
 
-const INPUT_CLS = 'w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none';
-const LABEL_CLS = 'block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1';
+const INPUT_BASE = 'rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none min-w-0';
+const INPUT_CLS = `w-full ${INPUT_BASE}`;
+const LABEL_CLS = 'block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1 truncate';
 
 export class SettingsView {
     constructor(mountEl) {
@@ -45,27 +46,33 @@ export class SettingsView {
             }
 
             const plateRows = m.plates.map((pl, idx) => `
-                <div class="flex flex-wrap sm:flex-nowrap items-center gap-2" data-plate-key="${escapeHtml(key)}" data-plate-idx="${idx}">
-                    <input type="text" data-plate-field="name" value="${escapeHtml(pl.name)}" class="${INPUT_CLS} flex-1 min-w-[160px]" placeholder="ชื่อ/ขนาดเพลท">
-                    <div class="flex items-center gap-1 shrink-0">
-                        <input type="number" min="0" step="1" data-plate-field="wMm" value="${pl.wMm || 0}" class="${INPUT_CLS} w-20" title="กว้าง (มม.)">
-                        <span class="text-xs text-slate-400">×</span>
-                        <input type="number" min="0" step="1" data-plate-field="lMm" value="${pl.lMm || 0}" class="${INPUT_CLS} w-20" title="ยาว (มม.)">
-                        <span class="text-[11px] text-slate-400">มม.</span>
+                <div class="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200/70 dark:border-slate-700/70 space-y-2" data-plate-key="${escapeHtml(key)}" data-plate-idx="${idx}">
+                    <div class="flex items-center gap-2">
+                        <input type="text" data-plate-field="name" value="${escapeHtml(pl.name)}" class="${INPUT_CLS} flex-1" placeholder="ชื่อ/ขนาดเพลท">
+                        <button type="button" data-remove-plate="${escapeHtml(key)}:${idx}" ${m.plates.length <= 1 ? 'disabled' : ''}
+                            class="p-2 shrink-0 rounded-lg text-rose-600 hover:bg-rose-100 dark:text-rose-400 disabled:opacity-30 transition" title="ลบเพลท">
+                            <i class="fa-solid fa-trash-can text-xs"></i>
+                        </button>
                     </div>
-                    <div class="relative w-32 shrink-0">
-                        <input type="number" min="0" step="10" data-plate-field="price" value="${pl.price}" class="${INPUT_CLS} pr-12">
-                        <span class="absolute right-2.5 top-2 text-[11px] text-slate-400">฿/แผ่น</span>
+                    <div class="grid grid-cols-3 gap-2 items-center">
+                        <div class="relative">
+                            <input type="number" min="0" step="1" data-plate-field="wMm" value="${pl.wMm || 0}" class="${INPUT_CLS} pr-10" title="กว้าง (มม.)" placeholder="กว้าง">
+                            <span class="absolute right-2.5 top-2.5 text-[10px] text-slate-400 pointer-events-none">กว้าง มม.</span>
+                        </div>
+                        <div class="relative">
+                            <input type="number" min="0" step="1" data-plate-field="lMm" value="${pl.lMm || 0}" class="${INPUT_CLS} pr-10" title="ยาว (มม.)" placeholder="ยาว">
+                            <span class="absolute right-2.5 top-2.5 text-[10px] text-slate-400 pointer-events-none">ยาว มม.</span>
+                        </div>
+                        <div class="relative">
+                            <input type="number" min="0" step="10" data-plate-field="price" value="${pl.price}" class="${INPUT_CLS} pr-12" title="ราคาต่อแผ่น">
+                            <span class="absolute right-2.5 top-2.5 text-[10px] text-slate-400 pointer-events-none">฿/แผ่น</span>
+                        </div>
                     </div>
-                    <button type="button" data-remove-plate="${escapeHtml(key)}:${idx}" ${m.plates.length <= 1 ? 'disabled' : ''}
-                        class="p-2 rounded-lg text-rose-600 hover:bg-rose-100 dark:text-rose-400 disabled:opacity-30">
-                        <i class="fa-solid fa-trash-can text-xs"></i>
-                    </button>
                 </div>
             `).join('');
 
             return `
-            <section class="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-800 p-5 sm:p-6" data-mach-key="${escapeHtml(key)}">
+            <section class="min-w-0 bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-800 p-5 sm:p-6" data-mach-key="${escapeHtml(key)}">
                 <div class="flex items-center justify-between mb-3">
                     <h3 class="text-sm sm:text-base font-bold text-slate-900 dark:text-white">เครื่อง ${escapeHtml(key)}</h3>
                     <span class="text-[11px] px-2.5 py-0.5 rounded-full ${four ? 'bg-indigo-50 text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300' : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'}">
@@ -112,32 +119,32 @@ export class SettingsView {
         }).join('');
 
         const paperRowsHtml = config.paperCatalog.map((p, idx) => `
-            <div class="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200/70 dark:border-slate-700/70" data-paper-idx="${idx}">
-                <div class="sm:col-span-4">
-                    <label class="block text-[10px] text-slate-400">ชื่อกระดาษ</label>
+            <div class="grid grid-cols-2 lg:grid-cols-12 gap-2.5 items-end p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200/70 dark:border-slate-700/70" data-paper-idx="${idx}">
+                <div class="col-span-2 lg:col-span-4 min-w-0">
+                    <label class="block text-[10px] text-slate-400 mb-0.5">ชื่อกระดาษ</label>
                     <input type="text" data-paper-field="name" value="${escapeHtml(p.name)}" class="${INPUT_CLS}">
                 </div>
-                <div class="sm:col-span-2">
-                    <label class="block text-[10px] text-slate-400">แกรม (GSM)</label>
+                <div class="col-span-1 lg:col-span-2 min-w-0">
+                    <label class="block text-[10px] text-slate-400 mb-0.5">แกรม (GSM)</label>
                     <input type="number" min="30" step="5" data-paper-field="gsm" value="${p.gsm}" class="${INPUT_CLS}">
                 </div>
-                <div class="sm:col-span-2">
-                    <label class="block text-[10px] text-slate-400">หนา/แผ่น (มม.)</label>
+                <div class="col-span-1 lg:col-span-2 min-w-0">
+                    <label class="block text-[10px] text-slate-400 mb-0.5">หนา/แผ่น (มม.)</label>
                     <input type="number" min="0.01" step="0.005" data-paper-field="thicknessMm" value="${p.thicknessMm}" class="${INPUT_CLS}">
                 </div>
-                <div class="sm:col-span-2">
-                    <label class="block text-[10px] text-slate-400">ไซส์โรงงาน</label>
+                <div class="col-span-1 lg:col-span-2 min-w-0">
+                    <label class="block text-[10px] text-slate-400 mb-0.5">ไซส์โรงงาน</label>
                     <select data-paper-field="factorySize" class="${INPUT_CLS}">
                         ${factoryOptions.map(fo => `<option value="${escapeHtml(fo.value)}" ${fo.value === p.factorySize ? 'selected' : ''}>${escapeHtml(fo.value)}"</option>`).join('')}
                     </select>
                 </div>
-                <div class="sm:col-span-2 flex items-end gap-1.5">
-                    <div class="flex-1">
-                        <label class="block text-[10px] text-slate-400">ราคา/รีม (฿)</label>
+                <div class="col-span-1 lg:col-span-2 flex items-end gap-1.5 min-w-0">
+                    <div class="flex-1 min-w-0">
+                        <label class="block text-[10px] text-slate-400 mb-0.5">ราคา/รีม (฿)</label>
                         <input type="number" min="0" step="10" data-paper-field="reamPrice" value="${p.reamPrice}" class="${INPUT_CLS}">
                     </div>
                     <button type="button" data-remove-paper="${idx}" ${config.paperCatalog.length <= 1 ? 'disabled' : ''}
-                        class="p-2 mb-0.5 rounded-lg text-rose-600 hover:bg-rose-100 dark:text-rose-400 disabled:opacity-30">
+                        class="p-2 shrink-0 rounded-lg text-rose-600 hover:bg-rose-100 dark:text-rose-400 disabled:opacity-30">
                         <i class="fa-solid fa-trash-can text-xs"></i>
                     </button>
                 </div>
@@ -145,15 +152,15 @@ export class SettingsView {
         `).join('');
 
         const inkRowsHtml = config.inkLevels.map((lv, idx) => `
-            <div class="flex items-center gap-2" data-ink-idx="${idx}">
-                <span class="w-6 text-xs font-bold text-slate-400 text-center">${idx + 1}</span>
-                <input type="text" data-ink-field="name" value="${escapeHtml(lv.name)}" class="${INPUT_CLS} flex-1">
-                <div class="relative w-40 shrink-0">
+            <div class="flex flex-wrap sm:flex-nowrap items-center gap-2" data-ink-idx="${idx}">
+                <span class="w-6 shrink-0 text-xs font-bold text-slate-400 text-center">${idx + 1}</span>
+                <input type="text" data-ink-field="name" value="${escapeHtml(lv.name)}" class="${INPUT_CLS} flex-1 min-w-[180px]">
+                <div class="relative w-44 shrink-0">
                     <input type="number" min="0" step="1" data-ink-field="rate" value="${lv.rate}" class="${INPUT_CLS} pr-20">
-                    <span class="absolute right-3 top-2 text-[11px] text-slate-400">บาท/พันรอบ</span>
+                    <span class="absolute right-3 top-2.5 text-[11px] text-slate-400 pointer-events-none">บาท/พันรอบ</span>
                 </div>
                 <button type="button" data-remove-ink="${idx}" ${config.inkLevels.length <= 1 ? 'disabled' : ''}
-                    class="p-2 rounded-lg text-rose-600 hover:bg-rose-100 dark:text-rose-400 disabled:opacity-30">
+                    class="p-2 shrink-0 rounded-lg text-rose-600 hover:bg-rose-100 dark:text-rose-400 disabled:opacity-30">
                     <i class="fa-solid fa-trash-can text-xs"></i>
                 </button>
             </div>
@@ -262,7 +269,7 @@ export class SettingsView {
                     <p class="text-xs text-slate-500 dark:text-slate-400">ใช้เป็นเรทคำนวณอัตโนมัติในแท็บงานพิมพ์แบบเล่ม (Book)</p>
                 </div>
 
-                <div class="grid grid-cols-1 sm:grid-cols-5 gap-3">
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
                     ${this._numField('เผื่อเคลือบปก', 'data-book-field="coverCoatingWasteSheets"', bs.coverCoatingWasteSheets, 10, 'แผ่น')}
                     ${this._numField('เผื่อตั้งเครื่อง/ยก', 'data-book-field="sectionSetupWastePerSig"', bs.sectionSetupWastePerSig, 10, 'แผ่น/ยก')}
                     ${this._numField('เผื่อพับ+เข้าเล่ม/ยก', 'data-book-field="bindingWastePerSig"', bs.bindingWastePerSig, 10, 'แผ่น/ยก')}
@@ -281,11 +288,11 @@ export class SettingsView {
 
     _numField(label, attr, value, step, unit) {
         return `
-            <div>
-                <label class="${LABEL_CLS}">${label}</label>
+            <div class="min-w-0">
+                <label class="${LABEL_CLS}" title="${escapeHtml(label)}">${label}</label>
                 <div class="relative">
-                    <input type="number" min="0" step="${step}" value="${escapeHtml(value)}" ${attr} class="${INPUT_CLS} pr-16">
-                    <span class="absolute right-2.5 top-2 text-[11px] text-slate-400 pointer-events-none">${unit}</span>
+                    <input type="number" min="0" step="${step}" value="${escapeHtml(value)}" ${attr} class="${INPUT_CLS} pr-20">
+                    <span class="absolute right-2.5 top-2.5 text-[11px] text-slate-400 pointer-events-none">${unit}</span>
                 </div>
             </div>
         `;
