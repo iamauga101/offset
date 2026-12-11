@@ -550,7 +550,24 @@ export class BookEstimatorModel {
             vatInclusiveMode: cfg.general.vatInclusiveMode
         });
 
-        const quoteText = this._buildBookQuoteText({
+        const categories = {
+            paper: { cover: coverPaperCost, inner: innerPaperCost, total: totalPaperCost },
+            plate: { cover: coverPlateCost, inner: innerPlateCost, total: totalPlateCost },
+            press: { cover: coverPressCost, inner: innerPressCost, total: totalPressCost },
+            postPress: {
+                costArtwork,
+                totalCoverCoatingCost,
+                autoFoldingCost,
+                totalFoldingCost,
+                autoBindingCost,
+                totalBindingCost,
+                customItems: customItemsEvaluated,
+                totalCustomCost,
+                total: totalPostPressCost
+            }
+        };
+
+        const { internalText, customerText } = this._buildBookQuoteTexts({
             s,
             jobW,
             jobL,
@@ -558,9 +575,10 @@ export class BookEstimatorModel {
             bindingSpec,
             effectiveSpineMm,
             totalBookPages,
+            totalFoldingSigsPerBook,
             coverResult,
             sectionResults,
-            totalCoverCoatingCost,
+            categories,
             pricing
         });
 
@@ -579,43 +597,117 @@ export class BookEstimatorModel {
             totalFoldingSigsPerBook,
             coverResult,
             sectionResults,
-            categories: {
-                paper: { cover: coverPaperCost, inner: innerPaperCost, total: totalPaperCost },
-                plate: { cover: coverPlateCost, inner: innerPlateCost, total: totalPlateCost },
-                press: { cover: coverPressCost, inner: innerPressCost, total: totalPressCost },
-                postPress: {
-                    costArtwork,
-                    totalCoverCoatingCost,
-                    autoFoldingCost,
-                    totalFoldingCost,
-                    autoBindingCost,
-                    totalBindingCost,
-                    customItems: customItemsEvaluated,
-                    totalCustomCost,
-                    total: totalPostPressCost
-                }
-            },
+            categories,
             pricing,
             alerts: allAlerts,
-            quoteText
+            quoteText: internalText,
+            customerQuoteText: customerText
         };
     }
 
-    _buildBookQuoteText({ s, jobW, jobL, bookQty, bindingSpec, effectiveSpineMm, totalBookPages, coverResult, sectionResults, totalCoverCoatingCost, pricing }) {
+    _buildBookQuoteTexts({
+        s, jobW, jobL, bookQty, bindingSpec, effectiveSpineMm, totalBookPages,
+        totalFoldingSigsPerBook, coverResult, sectionResults, categories, pricing
+    }) {
+        const totalCoverCoatingCost = categories.postPress.totalCoverCoatingCost;
         const covLine = s.cover.enabled && coverResult
             ? `• ปก: ${s.cover.paperName} (${Number(s.cover.printSides) === 1 ? `พิมพ์หน้าเดียว ${s.cover.colorsFront} สี` : `พิมพ์หน้า-หลัง ${s.cover.colorsFront}/${coverResult.eval.colorsBack} สี`}${totalCoverCoatingCost > 0 ? `, ${s.coverCoatingDetail}` : ''})`
             : `• ปก: ไม่แยกปก (ปกในตัว)`;
 
         const secLines = sectionResults.map((r, i) =>
-            `• เนื้อในส่วนที่ ${i + 1} (${r.section.name}): ${r.section.pages} หน้า | ${r.section.colors} สี | ${r.section.paperName}`
+            `• เนื้อใน #${i + 1} (${r.section.name}): ${r.section.pages} หน้า | ${r.section.colors} สี | ${r.section.paperName}`
         );
 
-        const spineText = bindingSpec.hasSpine ? ` (สันหนา ~${effectiveSpineMm.toFixed(1)} มม.)` : '';
+        const spineText = bindingSpec.hasSpine ? ` (สัน ~${effectiveSpineMm.toFixed(1)} มม.)` : '';
         const act = pricing.active;
         const vatPct = pricing.vatRatePct;
+        const vatModeTitle = pricing.vatMode === 'none'
+            ? `ราคา No VAT`
+            : pricing.vatMode === 'add'
+                ? `ราคา + VAT ${vatPct}%`
+                : `ราคาภาษีในตัว VAT ${vatPct}%`;
 
-        return [
-            `📚 ใบประเมินราคาสิ่งพิมพ์ OFFSET (แบบเล่ม)`,
+        const priceLines = pricing.vatMode === 'none'
+            ? [
+                `• ยอดเสนอราคาสุทธิ: ${formatMoney(act.netTotal)} (ยังไม่รวม VAT ${vatPct}%)`,
+                `• เฉลี่ยเล่มละ: ${formatMoney(act.unitNet)}`
+            ]
+            : pricing.vatMode === 'add'
+                ? [
+                    `• ราคาก่อน VAT: ${formatMoney(act.preVat)} (เล่มละ ${formatMoney(act.unitPreVat)})`,
+                    `• VAT ${vatPct}%: ${formatMoney(act.vatAmount)}`,
+                    `• ยอดสุทธิรวม VAT: ${formatMoney(act.netTotal)} (เล่มละ ${formatMoney(act.unitNet)})`
+                ]
+                : [
+                    `• ราคาก่อน VAT: ${formatMoney(act.preVat)} (เล่มละ ${formatMoney(act.unitPreVat)})`,
+                    `• VAT ${vatPct}% (รวมในราคาแล้ว): ${formatMoney(act.vatAmount)}`,
+                    `• ยอดสุทธิรวมทั้งสิ้น: ${formatMoney(act.netTotal)} (เล่มละ ${formatMoney(act.unitNet)})`
+                ];
+
+        // Internal breakdown lines
+        const paperDetailLines = [];
+        const plateDetailParts = [];
+        const pressDetailLines = [];
+
+        if (s.cover.enabled && coverResult?.eval) {
+            const ce = coverResult.eval;
+            paperDetailLines.push(`   └ ปก: ${ce.billableReams.toFixed(2)} รีม (${formatMoney(ce.totalPaperCost)}) | วาง ${ce.jobsPerPress} ปก/แผ่น`);
+            plateDetailParts.push(`ปก: ${ce.totalPlates} เพลท (${formatMoney(ce.totalPlateCost)})`);
+            pressDetailLines.push(`   └ ปก (${ce.machineKey} • Q=${formatInt(ce.billableQ)}): ${formatMoney(ce.totalPressCost)}`);
+        }
+
+        sectionResults.forEach((sr, i) => {
+            const ev = sr.eval;
+            const sp = ev.sigPlan;
+            const sigDesc = [];
+            if (sp.fullSignatures > 0) sigDesc.push(`${sp.fullSignatures} ยกเต็ม`);
+            sp.partialSignatures.forEach(ps => sigDesc.push(`เศษ ${ps.pages} หน้า`));
+            paperDetailLines.push(`   └ เนื้อใน #${i + 1}: ${ev.billableReams.toFixed(2)} รีม (${formatMoney(ev.totalPaperCost)}) | ${sp.pagesPerFullSig} หน้า/ยก (${sigDesc.join(' + ')})`);
+            plateDetailParts.push(`เนื้อใน #${i + 1}: ${ev.totalPlates} เพลท (${formatMoney(ev.totalPlateCost)})`);
+            pressDetailLines.push(`   └ เนื้อใน #${i + 1} (${ev.machineKey} • ${sp.totalFoldingSigsPerBook} ยก): ${formatMoney(ev.totalPressCost)}`);
+        });
+
+        const postCostParts = [];
+        if (totalCoverCoatingCost > 0) postCostParts.push(`เคลือบปก ${formatMoney(totalCoverCoatingCost)}`);
+        if (categories.postPress.totalFoldingCost > 0) postCostParts.push(`พับ ${totalFoldingSigsPerBook} ยก ${formatMoney(categories.postPress.totalFoldingCost)}`);
+        if (categories.postPress.totalBindingCost > 0) postCostParts.push(`${bindingSpec.name} ${formatMoney(categories.postPress.totalBindingCost)}`);
+        if (categories.postPress.costArtwork > 0) postCostParts.push(`Artwork ${formatMoney(categories.postPress.costArtwork)}`);
+        categories.postPress.customItems.forEach(ci => {
+            if (ci.total > 0) postCostParts.push(`${ci.name} ${formatMoney(ci.total)}`);
+        });
+
+        const internalText = [
+            `📚 สรุปประเมินราคาภายใน (งานเล่ม) | OFFSET Print By TJ Print`,
+            `(สำหรับออกใบเสนอราคา — ห้ามส่งส่วนต้นทุนให้ลูกค้า)`,
+            `━━━━━━━━━━━━━━━━━━━━`,
+            `📌 ข้อมูลงาน (สำหรับใส่ใบเสนอราคา)`,
+            `• ชื่องาน: ${s.jobTitle || 'งานพิมพ์หนังสือ'}`,
+            `• ขนาดรูปเล่ม: ${jobW} x ${jobL} ซม. | เข้าเล่ม: ${bindingSpec.name}${spineText}`,
+            `• จำนวนผลิต: ${formatInt(bookQty)} เล่ม | เนื้อในรวม: ${totalBookPages} หน้า`,
+            covLine,
+            ...secLines,
+            `━━━━━━━━━━━━━━━━━━━━`,
+            `🏭 ข้อมูลผลิต & ต้นทุนภายใน`,
+            `1. หมวดค่ากระดาษรวม: ${formatMoney(categories.paper.total)}`,
+            ...paperDetailLines,
+            `2. หมวดค่าแม่พิมพ์ (Plate) รวม: ${formatMoney(categories.plate.total)}`,
+            `   └ ${plateDetailParts.join(' | ')}`,
+            `3. หมวดค่าพิมพ์ OFFSET รวม: ${formatMoney(categories.press.total)}`,
+            ...pressDetailLines,
+            `4. หมวดหลังพิมพ์ พับ & เข้าเล่ม: ${formatMoney(categories.postPress.total)}`,
+            ...(postCostParts.length ? [`   └ ${postCostParts.join(' + ')}`] : []),
+            `💵 รวมต้นทุนผลิต: ${formatMoney(pricing.totalCost)} (เฉลี่ย ${formatMoney(pricing.costPerUnit)} / เล่ม)`,
+            `━━━━━━━━━━━━━━━━━━━━`,
+            `📊 โครงสร้างราคา (ภายใน)`,
+            `• วิธีคิดกำไร: ${act.method === 'margin' ? 'Margin' : 'Markup'} ${pricing.profitPct}% -> กำไรสุทธิ +${formatMoney(act.profitAmount)}`,
+            ...(pricing.welfarePct > 0 ? [`• สวัสดิการลูกค้า (${pricing.welfarePct}% จากก่อน VAT): ${formatMoney(act.welfareAmount)}`] : []),
+            `━━━━━━━━━━━━━━━━━━━━`,
+            `💰 ยอดสำหรับออกใบเสนอราคา (${vatModeTitle})`,
+            ...priceLines
+        ].join('\n');
+
+        const customerText = [
+            `📚 ใบประเมินราคาสิ่งพิมพ์ (แบบเล่ม) | OFFSET Print By TJ Print`,
             `━━━━━━━━━━━━━━━━━━━━`,
             `• ชื่องาน: ${s.jobTitle || 'งานพิมพ์หนังสือ'}`,
             `• ขนาดรูปเล่ม: ${jobW} x ${jobL} ซม.`,
@@ -625,24 +717,10 @@ export class BookEstimatorModel {
             ...secLines,
             `• จำนวนผลิต: ${formatInt(bookQty)} เล่ม`,
             `━━━━━━━━━━━━━━━━━━━━`,
-            `💰 สรุปราคาเสนอขาย`,
-            ...(pricing.vatMode === 'none'
-                ? [
-                    `• ยอดเสนอราคาสุทธิ: ${formatMoney(act.netTotal)} (ราคายังไม่รวม VAT ${vatPct}%)`,
-                    `• เฉลี่ยเล่มละ: ${formatMoney(act.unitNet)}`
-                ]
-                : pricing.vatMode === 'add'
-                    ? [
-                        `• ราคาก่อนภาษี: ${formatMoney(act.preVat)}`,
-                        `• VAT ${vatPct}%: ${formatMoney(act.vatAmount)}`,
-                        `• ยอดสุทธิรวม VAT: ${formatMoney(act.netTotal)}`,
-                        `• เฉลี่ยเล่มละ (ก่อน VAT): ${formatMoney(act.unitPreVat)}`,
-                        `• เฉลี่ยเล่มละ (รวม VAT): ${formatMoney(act.unitNet)}`
-                    ]
-                    : [
-                        `• ยอดสุทธิรวมทั้งสิ้น (รวม VAT ${vatPct}% ในตัวแล้ว): ${formatMoney(act.netTotal)}`,
-                        `• เฉลี่ยเล่มละ (รวม VAT): ${formatMoney(act.unitNet)}`
-                    ])
+            `💰 สรุปราคาเสนอขาย (${vatModeTitle})`,
+            ...priceLines
         ].join('\n');
+
+        return { internalText, customerText };
     }
 }

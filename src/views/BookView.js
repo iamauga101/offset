@@ -522,7 +522,7 @@ export class BookView {
                         <div class="pt-2 grid grid-cols-1 sm:grid-cols-2 gap-3">
                             <button type="button" id="bk_copyQuoteBtn" class="w-full py-3 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-sm shadow-sm flex items-center justify-center space-x-2 transition">
                                 <i class="fa-regular fa-copy"></i>
-                                <span>คัดลอกใบเสนอราคา (LINE)</span>
+                                <span>คัดลอกสรุปส่งภายใน (LINE)</span>
                             </button>
                             <button type="button" id="bk_previewQuoteBtn" class="w-full py-3 px-4 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 font-semibold text-sm flex items-center justify-center space-x-2 transition">
                                 <i class="fa-solid fa-eye"></i>
@@ -531,7 +531,7 @@ export class BookView {
                         </div>
 
                         <div id="bk_copyToast" class="hidden p-3 rounded-xl bg-emerald-600 text-white text-xs font-medium text-center shadow-md">
-                            <i class="fa-solid fa-circle-check mr-1"></i> คัดลอกข้อความใบเสนอราคาหนังสือแล้ว!
+                            <i class="fa-solid fa-circle-check mr-1"></i> คัดลอกสรุปประเมินราคาภายใน (งานเล่ม) เรียบร้อยแล้ว!
                         </div>
                     </div>
                 </div>

@@ -116,13 +116,14 @@ export class SheetController {
             },
             onCopyQuote: toastEl => {
                 if (this.latestResult) {
-                    this.quoteModalView.setQuoteText(this.latestResult.quoteText);
+                    this.quoteModalView.setMode('internal');
+                    this.quoteModalView.setQuoteText(this.latestResult.quoteText, this.latestResult.customerQuoteText);
                     this.quoteModalView.copyToClipboard(toastEl);
                 }
             },
             onPreviewQuote: () => {
                 if (this.latestResult) {
-                    this.quoteModalView.open(this.latestResult.quoteText);
+                    this.quoteModalView.open(this.latestResult.quoteText, this.latestResult.customerQuoteText);
                 }
             }
         });

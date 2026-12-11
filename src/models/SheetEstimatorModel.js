@@ -321,7 +321,7 @@ export class SheetEstimatorModel {
             vatInclusiveMode: cfg.general.vatInclusiveMode
         });
 
-        const quoteText = this._buildQuoteText({
+        const { internalText, customerText } = this._buildQuoteTexts({
             s,
             jobW,
             jobL,
@@ -331,9 +331,11 @@ export class SheetEstimatorModel {
             colorsBack: pressEval.colorsBack,
             pressEval,
             pricing,
+            costArtwork,
             totalCoatingCost,
             totalFoldingCost,
-            customItemsEvaluated
+            customItemsEvaluated,
+            totalPostPressCost
         });
 
         return {
@@ -356,51 +358,108 @@ export class SheetEstimatorModel {
             },
             pricing,
             alerts: pressEval.alerts || [],
-            quoteText
+            quoteText: internalText,
+            customerQuoteText: customerText
         };
     }
 
-    _buildQuoteText({ s, jobW, jobL, jobQty, sides, colorsFront, colorsBack, pressEval, pricing, totalCoatingCost, totalFoldingCost, customItemsEvaluated }) {
+    _buildQuoteTexts({
+        s, jobW, jobL, jobQty, sides, colorsFront, colorsBack, pressEval, pricing,
+        costArtwork, totalCoatingCost, totalFoldingCost, customItemsEvaluated, totalPostPressCost
+    }) {
         const sidesText = sides === 1
             ? `พิมพ์หน้าเดียว (${colorsFront} สี)`
             : `พิมพ์ 2 หน้า (หน้า ${colorsFront} สี / หลัง ${colorsBack} สี - ${pressEval.isWorkAndTurn ? 'กลับในตัว' : 'กลับนอก'})`;
 
-        const postLines = [];
-        if (totalCoatingCost > 0) postLines.push(s.coatingDetail || 'เคลือบผิว');
-        if (totalFoldingCost > 0) postLines.push(s.foldingDetail || 'ตัดเจี๊ยน/พับ');
-        customItemsEvaluated.forEach(i => { if (i.total > 0) postLines.push(i.name); });
+        const postSpecLines = [];
+        const postCostLines = [];
+        if (costArtwork > 0) postCostLines.push(`Artwork ${formatMoney(costArtwork)}`);
+        if (totalCoatingCost > 0) {
+            postSpecLines.push(s.coatingDetail || 'เคลือบผิว');
+            postCostLines.push(`${s.coatingDetail || 'เคลือบผิว'} ${formatMoney(totalCoatingCost)}`);
+        }
+        if (totalFoldingCost > 0) {
+            postSpecLines.push(s.foldingDetail || 'ตัดเจี๊ยน/พับ');
+            postCostLines.push(`${s.foldingDetail || 'พับ/ตัด'} ${formatMoney(totalFoldingCost)}`);
+        }
+        customItemsEvaluated.forEach(i => {
+            if (i.total > 0) {
+                postSpecLines.push(i.name);
+                postCostLines.push(`${i.name} ${formatMoney(i.total)}`);
+            }
+        });
 
         const act = pricing.active;
         const vatPct = pricing.vatRatePct;
+        const vatModeTitle = pricing.vatMode === 'none'
+            ? `ราคา No VAT`
+            : pricing.vatMode === 'add'
+                ? `ราคา + VAT ${vatPct}%`
+                : `ราคาภาษีในตัว VAT ${vatPct}%`;
 
-        return [
-            `📄 ใบประเมินราคาสิ่งพิมพ์ OFFSET (งานแผ่น)`,
+        const priceLines = pricing.vatMode === 'none'
+            ? [
+                `• ยอดเสนอราคาสุทธิ: ${formatMoney(act.netTotal)} (ยังไม่รวม VAT ${vatPct}%)`,
+                `• เฉลี่ยชิ้นละ: ${formatMoney(act.unitNet)}`
+            ]
+            : pricing.vatMode === 'add'
+                ? [
+                    `• ราคาก่อน VAT: ${formatMoney(act.preVat)} (ชิ้นละ ${formatMoney(act.unitPreVat)})`,
+                    `• VAT ${vatPct}%: ${formatMoney(act.vatAmount)}`,
+                    `• ยอดสุทธิรวม VAT: ${formatMoney(act.netTotal)} (ชิ้นละ ${formatMoney(act.unitNet)})`
+                ]
+                : [
+                    `• ราคาก่อน VAT: ${formatMoney(act.preVat)} (ชิ้นละ ${formatMoney(act.unitPreVat)})`,
+                    `• VAT ${vatPct}% (รวมในราคาแล้ว): ${formatMoney(act.vatAmount)}`,
+                    `• ยอดสุทธิรวมทั้งสิ้น: ${formatMoney(act.netTotal)} (ชิ้นละ ${formatMoney(act.unitNet)})`
+                ];
+
+        const internalText = [
+            `📋 สรุปประเมินราคาภายใน | OFFSET Print By TJ Print`,
+            `(สำหรับออกใบเสนอราคา — ห้ามส่งส่วนต้นทุนให้ลูกค้า)`,
+            `━━━━━━━━━━━━━━━━━━━━`,
+            `📌 ข้อมูลงาน (สำหรับใส่ใบเสนอราคา)`,
+            `• ชื่องาน: ${s.jobTitle || 'งานพิมพ์แผ่น'}`,
+            `• ขนาดสำเร็จ: ${jobW} x ${jobL} ซม.`,
+            `• จำนวนผลิต: ${formatInt(jobQty)} ชิ้น`,
+            `• การพิมพ์: ${sidesText}`,
+            `• กระดาษ: ${s.paperName || 'กระดาษมาตรฐาน'}`,
+            ...(postSpecLines.length ? [`• งานหลังพิมพ์: ${postSpecLines.join(', ')}`] : []),
+            `━━━━━━━━━━━━━━━━━━━━`,
+            `🏭 ข้อมูลผลิต & ต้นทุนภายใน`,
+            `• เครื่องพิมพ์: ${pressEval.machineName} | แผ่นตัด ${pressEval.pressW_in}×${pressEval.pressL_in}" (วาง ${pressEval.jobsPerPress} ชิ้น/แผ่น)`,
+            `1. ค่ากระดาษ: ${formatMoney(pressEval.totalPaperCost)}`,
+            `   └ พิมพ์จริง ${formatInt(pressEval.netPressSheets)} + เผื่อเสีย ${formatInt(pressEval.totalWasteSheets)} = ${formatInt(pressEval.totalPressSheets)} แผ่น (เบิก ${pressEval.billableReams.toFixed(2)} รีม @ ฿${formatInt(s.paperReamPrice)})`,
+            `2. ค่าแม่พิมพ์ (Plate): ${formatMoney(pressEval.totalPlateCost)}`,
+            `   └ ${pressEval.selectedPlate.name} × ${pressEval.totalPlates} แผ่น (@ ฿${formatInt(pressEval.plateUnitPrice)})`,
+            `3. ค่าพิมพ์ OFFSET (Q = ${formatInt(pressEval.billableQ)} รอบ): ${formatMoney(pressEval.totalPressCost)}`,
+            `   └ ตั้งเครื่อง ${formatMoney(pressEval.setupCost)} + วิ่ง ${formatMoney(pressEval.runningCost)} + หมึก ${formatMoney(pressEval.inkCost)}`,
+            `4. งานหลังพิมพ์ & อื่นๆ: ${formatMoney(totalPostPressCost)}`,
+            ...(postCostLines.length ? [`   └ ${postCostLines.join(' + ')}`] : []),
+            `💵 รวมต้นทุนผลิต: ${formatMoney(pricing.totalCost)} (เฉลี่ย ${formatMoney(pricing.costPerUnit)} / ชิ้น)`,
+            `━━━━━━━━━━━━━━━━━━━━`,
+            `📊 โครงสร้างราคา (ภายใน)`,
+            `• วิธีคิดกำไร: ${act.method === 'margin' ? 'Margin' : 'Markup'} ${pricing.profitPct}% -> กำไรสุทธิ +${formatMoney(act.profitAmount)}`,
+            ...(pricing.welfarePct > 0 ? [`• สวัสดิการลูกค้า (${pricing.welfarePct}% จากก่อน VAT): ${formatMoney(act.welfareAmount)}`] : []),
+            `━━━━━━━━━━━━━━━━━━━━`,
+            `💰 ยอดสำหรับออกใบเสนอราคา (${vatModeTitle})`,
+            ...priceLines
+        ].join('\n');
+
+        const customerText = [
+            `📄 ใบประเมินราคาสิ่งพิมพ์ | OFFSET Print By TJ Print`,
             `━━━━━━━━━━━━━━━━━━━━`,
             `• ชื่องาน: ${s.jobTitle || 'งานพิมพ์แผ่น'}`,
             `• ขนาดสำเร็จ: ${jobW} x ${jobL} ซม.`,
             `• รูปแบบการพิมพ์: ${sidesText}`,
             `• กระดาษ: ${s.paperName || 'กระดาษมาตรฐาน'}`,
-            ...(postLines.length ? [`• งานหลังพิมพ์: ${postLines.join(', ')}`] : []),
+            ...(postSpecLines.length ? [`• งานหลังพิมพ์: ${postSpecLines.join(', ')}`] : []),
             `• จำนวนผลิต: ${formatInt(jobQty)} ชิ้น`,
             `━━━━━━━━━━━━━━━━━━━━`,
-            `💰 สรุปราคาเสนอขาย`,
-            ...(pricing.vatMode === 'none'
-                ? [
-                    `• ยอดเสนอราคาสุทธิ: ${formatMoney(act.netTotal)} (ราคายังไม่รวม VAT ${vatPct}%)`,
-                    `• เฉลี่ยชิ้นละ: ${formatMoney(act.unitNet)}`
-                ]
-                : pricing.vatMode === 'add'
-                    ? [
-                        `• ราคาก่อนภาษี: ${formatMoney(act.preVat)}`,
-                        `• VAT ${vatPct}%: ${formatMoney(act.vatAmount)}`,
-                        `• ยอดสุทธิรวม VAT: ${formatMoney(act.netTotal)}`,
-                        `• เฉลี่ยชิ้นละ (ก่อน VAT): ${formatMoney(act.unitPreVat)}`,
-                        `• เฉลี่ยชิ้นละ (รวม VAT): ${formatMoney(act.unitNet)}`
-                    ]
-                    : [
-                        `• ยอดสุทธิรวมทั้งสิ้น (รวม VAT ${vatPct}% ในตัวแล้ว): ${formatMoney(act.netTotal)}`,
-                        `• เฉลี่ยชิ้นละ (รวม VAT): ${formatMoney(act.unitNet)}`
-                    ])
+            `💰 สรุปราคาเสนอขาย (${vatModeTitle})`,
+            ...priceLines
         ].join('\n');
+
+        return { internalText, customerText };
     }
 }

@@ -594,7 +594,7 @@ export class SheetView {
                         <div class="pt-2 grid grid-cols-1 sm:grid-cols-2 gap-3">
                             <button type="button" id="sh_copyQuoteBtn" class="w-full py-3 px-4 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold text-sm shadow-sm flex items-center justify-center space-x-2 transition">
                                 <i class="fa-regular fa-copy"></i>
-                                <span>คัดลอกใบเสนอราคา (LINE)</span>
+                                <span>คัดลอกสรุปส่งภายใน (LINE)</span>
                             </button>
                             <button type="button" id="sh_previewQuoteBtn" class="w-full py-3 px-4 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-100 font-semibold text-sm flex items-center justify-center space-x-2 transition">
                                 <i class="fa-solid fa-eye"></i>
@@ -603,7 +603,7 @@ export class SheetView {
                         </div>
 
                         <div id="sh_copyToast" class="hidden p-3 rounded-xl bg-emerald-600 text-white text-xs font-medium text-center shadow-md">
-                            <i class="fa-solid fa-circle-check mr-1"></i> คัดลอกข้อความใบเสนอราคาเรียบร้อยแล้ว!
+                            <i class="fa-solid fa-circle-check mr-1"></i> คัดลอกสรุปประเมินราคาภายในเรียบร้อยแล้ว!
                         </div>
                     </div>
                 </div>
