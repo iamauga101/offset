@@ -15,7 +15,7 @@ import {
 export const STORAGE_KEY = 'offsetEstimatorConfig_v2';
 
 export const FALLBACK_CONFIG = {
-    version: '2.0.0',
+    version: '2.1.0',
     general: {
         vatRatePct: 7,
         vatInclusiveMode: 'preserveProfit',
@@ -27,6 +27,59 @@ export const FALLBACK_CONFIG = {
         defaultGripperCm: 1.0,
         defaultGripperEdge: 'long',
         defaultReamRoundMode: 'full'
+    },
+    digitalOrder: ['SC285', 'V180', 'V3060'],
+    digitalMachines: {
+        SC285: {
+            no: 1,
+            name: 'Fuji SC285 (สี - ขาวดำ)',
+            period: 'ปี 2569-2573',
+            supportsColor: true,
+            colorClickRate: 2.9,
+            bwClickRate: 0.34,
+            maxSheetW: 13,
+            maxSheetL: 19,
+            defaultPressSize: '13x19',
+            defaultWastePct: 2.5,
+            defaultSetupWasteSheets: 5
+        },
+        V180: {
+            no: 2,
+            name: 'Fuji V180 (สี - ขาวดำ)',
+            period: 'ปี 2569-2570',
+            supportsColor: true,
+            colorClickRate: 3.8,
+            bwClickRate: 0.43,
+            maxSheetW: 13,
+            maxSheetL: 19,
+            defaultPressSize: '13x19',
+            defaultWastePct: 2.5,
+            defaultSetupWasteSheets: 5
+        },
+        V3060: {
+            no: 3,
+            name: 'Fuji V3060 (ขาวดำล้วน)',
+            period: 'ปี 2569-2570',
+            supportsColor: false,
+            colorClickRate: 0,
+            bwClickRate: 0.32,
+            maxSheetW: 13,
+            maxSheetL: 19,
+            defaultPressSize: '13x19',
+            defaultWastePct: 2.0,
+            defaultSetupWasteSheets: 5
+        }
+    },
+    digitalSettings: {
+        defaultMarginCm: 0.4,
+        defaultReamRoundMode: 'exact',
+        defaultBindingWasteSheets: 10,
+        pressPresets: [
+            { value: '13x19', label: '13 x 19 นิ้ว (ใหญ่สุด Digital - ตัด 4 จาก 31×43)' },
+            { value: '12x18', label: '12 x 18 นิ้ว (ตัด 4 จาก 25×36)' },
+            { value: '12.6x17.7', label: 'SRA3 (12.6 x 17.7 นิ้ว)' },
+            { value: '11.7x16.5', label: 'A3 (11.7 x 16.5 นิ้ว)' }
+        ]
     },
     machineOrder: ['MOV', 'ROLAND', 'MO', 'GTO'],
     machines: {
@@ -169,7 +222,8 @@ export const FALLBACK_CONFIG = {
         bindingTypes: {
             saddleStitch: { name: 'เย็บมุงหลังคา', hasSpine: false, ratePerBook: 1.5, minCharge: 500 },
             perfectBind: { name: 'ไสกาว', hasSpine: true, ratePerBook: 4.0, minCharge: 1500 },
-            threadSewn: { name: 'เย็บกี่ไสกาว', hasSpine: true, ratePerBook: 8.0, minCharge: 3000 }
+            threadSewn: { name: 'เย็บกี่ไสกาว', hasSpine: true, ratePerBook: 8.0, minCharge: 3000 },
+            spiralBind: { name: 'เข้าเล่มสันห่วง / สันเกลียว', hasSpine: false, ratePerBook: 12.0, minCharge: 300 }
         }
     }
 };
@@ -486,6 +540,64 @@ export class ConfigModel {
             }
         }
 
+        // 6. Digital Machines & Settings
+        if (src.digitalMachines && typeof src.digitalMachines === 'object') {
+            const dKeys = Array.isArray(src.digitalOrder)
+                ? src.digitalOrder.filter(k => src.digitalMachines[k])
+                : Object.keys(src.digitalMachines);
+            const dNumFields = ['colorClickRate', 'bwClickRate', 'maxSheetW', 'maxSheetL', 'defaultWastePct', 'defaultSetupWasteSheets'];
+
+            dKeys.forEach(key => {
+                const dmSrc = src.digitalMachines[key];
+                if (!dmSrc || typeof dmSrc !== 'object') return;
+                if (!target.digitalMachines[key]) {
+                    target.digitalMachines[key] = {
+                        no: target.digitalOrder.length + 1,
+                        name: String(dmSrc.name || key).trim().slice(0, 120),
+                        period: String(dmSrc.period || '').trim().slice(0, 60),
+                        supportsColor: Boolean(dmSrc.supportsColor),
+                        colorClickRate: 0,
+                        bwClickRate: 0.35,
+                        maxSheetW: 13,
+                        maxSheetL: 19,
+                        defaultPressSize: '13x19',
+                        defaultWastePct: 2.5,
+                        defaultSetupWasteSheets: 5
+                    };
+                    if (!target.digitalOrder.includes(key)) target.digitalOrder.push(key);
+                }
+                const dm = target.digitalMachines[key];
+                if (typeof dmSrc.name === 'string' && dmSrc.name.trim()) dm.name = dmSrc.name.trim().slice(0, 120);
+                if (typeof dmSrc.period === 'string') dm.period = dmSrc.period.trim().slice(0, 60);
+                if (typeof dmSrc.supportsColor === 'boolean') dm.supportsColor = dmSrc.supportsColor;
+                if (typeof dmSrc.defaultPressSize === 'string' && SIZE_STR_RE.test(dmSrc.defaultPressSize)) {
+                    dm.defaultPressSize = dmSrc.defaultPressSize;
+                }
+                dNumFields.forEach(f => {
+                    if (isValidNonNegativeNumber(dmSrc[f]) && (!/^maxSheet/.test(f) || Number(dmSrc[f]) > 0)) {
+                        dm[f] = Number(dmSrc[f]);
+                    }
+                });
+                applied = true;
+            });
+        }
+
+        if (src.digitalSettings && typeof src.digitalSettings === 'object') {
+            const ds = src.digitalSettings;
+            if (isValidNonNegativeNumber(ds.defaultMarginCm) && Number(ds.defaultMarginCm) <= 5) {
+                target.digitalSettings.defaultMarginCm = Number(ds.defaultMarginCm);
+                applied = true;
+            }
+            if (['exact', 'half', 'full'].includes(ds.defaultReamRoundMode)) {
+                target.digitalSettings.defaultReamRoundMode = ds.defaultReamRoundMode;
+                applied = true;
+            }
+            if (isValidNonNegativeNumber(ds.defaultBindingWasteSheets)) {
+                target.digitalSettings.defaultBindingWasteSheets = Number(ds.defaultBindingWasteSheets);
+                applied = true;
+            }
+        }
+
         return applied;
     }
 
@@ -597,6 +709,23 @@ export class ConfigModel {
         const bt = this.config.bookSettings.bindingTypes[typeKey];
         if (!bt) return false;
         bt[field] = value;
+        this.saveToStorage();
+        this.notify();
+        return true;
+    }
+
+    updateDigitalMachineField(key, field, value) {
+        const dm = this.config.digitalMachines[key];
+        if (!dm) return false;
+        dm[field] = value;
+        this.saveToStorage();
+        this.notify();
+        return true;
+    }
+
+    updateDigitalSetting(field, value) {
+        if (!(field in this.config.digitalSettings)) return false;
+        this.config.digitalSettings[field] = value;
         this.saveToStorage();
         this.notify();
         return true;

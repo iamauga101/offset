@@ -12,7 +12,8 @@ export class ImpositionModel {
         const {
             requireEven = false,
             gripperCm = 0,
-            gripperEdge = 'long'
+            gripperEdge = 'long',
+            marginAllSidesCm = 0
         } = options;
 
         if (itemW <= 0 || itemL <= 0 || containerW <= 0 || containerL <= 0) {
@@ -23,19 +24,28 @@ export class ImpositionModel {
                 rotated: false,
                 gripperCm: 0,
                 gripperEdge: 'long',
+                marginAllSidesCm: 0,
                 efficiencyPct: 0
             };
         }
 
         const sheetHoriz = Math.max(containerW, containerL);
         const sheetVert = Math.min(containerW, containerL);
-        const gripOnShort = gripperEdge === 'short';
-        const safeGripper = gripperCm > 0
-            ? Math.min(gripperCm, (gripOnShort ? sheetHoriz : sheetVert) * 0.25)
+        const safeMarginAll = marginAllSidesCm > 0
+            ? Math.min(marginAllSidesCm, sheetVert * 0.2)
             : 0;
 
-        const printableVert = gripOnShort ? sheetVert : Math.max(0.1, sheetVert - safeGripper);
-        const printableHoriz = gripOnShort ? Math.max(0.1, sheetHoriz - safeGripper) : sheetHoriz;
+        const gripOnShort = gripperEdge === 'short';
+        const safeGripper = safeMarginAll > 0
+            ? 0
+            : (gripperCm > 0 ? Math.min(gripperCm, (gripOnShort ? sheetHoriz : sheetVert) * 0.25) : 0);
+
+        const printableVert = safeMarginAll > 0
+            ? Math.max(0.1, sheetVert - safeMarginAll * 2)
+            : (gripOnShort ? sheetVert : Math.max(0.1, sheetVert - safeGripper));
+        const printableHoriz = safeMarginAll > 0
+            ? Math.max(0.1, sheetHoriz - safeMarginAll * 2)
+            : (gripOnShort ? Math.max(0.1, sheetHoriz - safeGripper) : sheetHoriz);
 
         const buildInfo = (rawCols, rawRows) => {
             let cols = rawCols;
@@ -78,6 +88,7 @@ export class ImpositionModel {
             printableVert,
             gripperEdge: gripOnShort ? 'short' : 'long',
             gripperCm: safeGripper,
+            marginAllSidesCm: safeMarginAll,
             requireEven,
             normalInfo: info1,
             swappedInfo: info2,

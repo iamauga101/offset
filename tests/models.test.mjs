@@ -7,9 +7,12 @@ import { fileURLToPath } from 'node:url';
 import { ConfigModel } from '../src/models/ConfigModel.js';
 import { ImpositionModel } from '../src/models/ImpositionModel.js';
 import { PressCostModel } from '../src/models/PressCostModel.js';
+import { DigitalCostModel } from '../src/models/DigitalCostModel.js';
 import { PricingModel } from '../src/models/PricingModel.js';
 import { SheetEstimatorModel } from '../src/models/SheetEstimatorModel.js';
 import { BookEstimatorModel } from '../src/models/BookEstimatorModel.js';
+import { DigitalSheetModel } from '../src/models/DigitalSheetModel.js';
+import { DigitalBookModel } from '../src/models/DigitalBookModel.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const configPath = path.resolve(__dirname, '../config/default-config.json');
@@ -18,8 +21,9 @@ test('config/default-config.json is valid JSON and merges cleanly into ConfigMod
     const raw = fs.readFileSync(configPath, 'utf-8');
     const parsed = JSON.parse(raw);
 
-    assert.equal(parsed.version, '2.0.0');
+    assert.equal(parsed.version, '2.1.0');
     assert.ok(parsed.machines.MOV && parsed.machines.ROLAND && parsed.machines.MO && parsed.machines.GTO);
+    assert.ok(parsed.digitalMachines.SC285 && parsed.digitalMachines.V180 && parsed.digitalMachines.V3060);
     assert.ok(Array.isArray(parsed.paperCatalog) && parsed.paperCatalog.length >= 8);
     assert.ok(Array.isArray(parsed.inkLevels) && parsed.inkLevels.length === 4);
 
@@ -134,4 +138,52 @@ test('BookEstimatorModel calculates multi-section pocket book end-to-end', () =>
     assert.ok(res.effectiveSpineMm > 0);
     assert.ok(res.pricing.totalCost > 0);
     assert.ok(res.quoteText.includes('พ็อกเก็ตบุ๊ค A5'));
+});
+
+test('DigitalCostModel computes 2569 click rates accurately across SC285, V180, V3060', () => {
+    const cm = new ConfigModel();
+    const dm = cm.getConfig().digitalMachines;
+
+    assert.equal(DigitalCostModel.getClickInfo(dm.SC285, 'color_1').clickCostPerSheet, 2.9);
+    assert.equal(DigitalCostModel.getClickInfo(dm.SC285, 'color_color').clickCostPerSheet, 5.8);
+    assert.equal(DigitalCostModel.getClickInfo(dm.SC285, 'color_bw').clickCostPerSheet, 3.24);
+    assert.equal(DigitalCostModel.getClickInfo(dm.SC285, 'bw_bw').clickCostPerSheet, 0.68);
+    assert.equal(DigitalCostModel.getClickInfo(dm.SC285, 'bw_1').clickCostPerSheet, 0.34);
+
+    assert.equal(DigitalCostModel.getClickInfo(dm.V180, 'color_bw').clickCostPerSheet, 4.23);
+    assert.equal(DigitalCostModel.getClickInfo(dm.V3060, 'color_1').valid, false);
+    assert.equal(DigitalCostModel.getClickInfo(dm.V3060, 'bw_bw').clickCostPerSheet, 0.64);
+});
+
+test('DigitalSheetModel & DigitalBookModel optimize SC285 for color and V3060 for B&W', () => {
+    const cm = new ConfigModel();
+    const dSheet = new DigitalSheetModel(cm);
+    dSheet.loadPreset('namecard'); // color_color
+    const rColor = dSheet.calculate();
+    assert.equal(rColor.valid, true);
+    assert.equal(rColor.pressEval.machineKey, 'SC285');
+
+    dSheet.loadPreset('bwDocA4'); // bw_bw
+    const rBw = dSheet.calculate();
+    assert.equal(rBw.valid, true);
+    assert.equal(rBw.pressEval.machineKey, 'V3060');
+
+    const dBook = new DigitalBookModel(cm);
+    dBook.loadPreset('onDemandA5'); // Cover color + Sec1 B&W + Sec2 color
+    const rBook = dBook.calculate();
+    assert.equal(rBook.valid, true);
+    assert.equal(rBook.coverResult.eval.machineKey, 'SC285');
+    assert.equal(rBook.sectionResults[0].eval.machineKey, 'V3060');
+    assert.equal(rBook.sectionResults[1].eval.machineKey, 'SC285');
+});
+
+test('Hybrid BookEstimatorModel auto-selects Digital SC285 for 600-book cover when cheaper than Offset', () => {
+    const cm = new ConfigModel();
+    const book = new BookEstimatorModel(cm);
+    book.updateState({ jobQty: 600 }); // 600 A5 books: Cover on SC285 (no plate) is much cheaper than MOV 4-plate + 3000 min runs
+    const res = book.calculate();
+    assert.equal(res.valid, true);
+    assert.equal(res.coverResult.eval.isDigital, true);
+    assert.equal(res.coverResult.eval.machineKey, 'SC285');
+    assert.ok(res.quoteText.includes('DIGITAL: SC285'));
 });

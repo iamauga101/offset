@@ -1,5 +1,5 @@
 {
-  "version": "2.0.0",
+  "version": "2.1.0",
   "general": {
     "vatRatePct": 7,
     "vatInclusiveMode": "preserveProfit",
@@ -11,6 +11,59 @@
     "defaultGripperCm": 1.0,
     "defaultGripperEdge": "long",
     "defaultReamRoundMode": "full"
+  },
+  "digitalOrder": ["SC285", "V180", "V3060"],
+  "digitalMachines": {
+    "SC285": {
+      "no": 1,
+      "name": "Fuji SC285 (สี - ขาวดำ)",
+      "period": "ปี 2569-2573",
+      "supportsColor": true,
+      "colorClickRate": 2.9,
+      "bwClickRate": 0.34,
+      "maxSheetW": 13,
+      "maxSheetL": 19,
+      "defaultPressSize": "13x19",
+      "defaultWastePct": 2.5,
+      "defaultSetupWasteSheets": 5
+    },
+    "V180": {
+      "no": 2,
+      "name": "Fuji V180 (สี - ขาวดำ)",
+      "period": "ปี 2569-2570",
+      "supportsColor": true,
+      "colorClickRate": 3.8,
+      "bwClickRate": 0.43,
+      "maxSheetW": 13,
+      "maxSheetL": 19,
+      "defaultPressSize": "13x19",
+      "defaultWastePct": 2.5,
+      "defaultSetupWasteSheets": 5
+    },
+    "V3060": {
+      "no": 3,
+      "name": "Fuji V3060 (ขาวดำล้วน)",
+      "period": "ปี 2569-2570",
+      "supportsColor": false,
+      "colorClickRate": 0,
+      "bwClickRate": 0.32,
+      "maxSheetW": 13,
+      "maxSheetL": 19,
+      "defaultPressSize": "13x19",
+      "defaultWastePct": 2.0,
+      "defaultSetupWasteSheets": 5
+    }
+  },
+  "digitalSettings": {
+    "defaultMarginCm": 0.4,
+    "defaultReamRoundMode": "exact",
+    "defaultBindingWasteSheets": 10,
+    "pressPresets": [
+      { "value": "13x19", "label": "13 x 19 นิ้ว (ใหญ่สุด Digital - ตัด 4 จาก 31×43)" },
+      { "value": "12x18", "label": "12 x 18 นิ้ว (ตัด 4 จาก 25×36)" },
+      { "value": "12.6x17.7", "label": "SRA3 (12.6 x 17.7 นิ้ว)" },
+      { "value": "11.7x16.5", "label": "A3 (11.7 x 16.5 นิ้ว)" }
+    ]
   },
   "machineOrder": ["MOV", "ROLAND", "MO", "GTO"],
   "machines": {
@@ -168,6 +221,12 @@
         "hasSpine": true,
         "ratePerBook": 8.0,
         "minCharge": 3000
+      },
+      "spiralBind": {
+        "name": "เข้าเล่มสันห่วง / สันเกลียว",
+        "hasSpine": false,
+        "ratePerBook": 12.0,
+        "minCharge": 300
       }
     }
   }

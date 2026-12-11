@@ -113,6 +113,22 @@ export class SettingsController {
                 if (!Number.isFinite(val) || val < 0) return;
                 this.configModel.updateBindingTypeField(bKey, field, val);
                 this._afterFieldSaved();
+            },
+            onDigitalMachineChange: (dKey, field, val) => {
+                if (field === 'name') {
+                    if (!String(val).trim()) return;
+                    this.configModel.updateDigitalMachineField(dKey, field, String(val).trim());
+                } else {
+                    if (!Number.isFinite(val) || val < 0) return;
+                    if (/^maxSheet/.test(field) && val <= 0) return;
+                    this.configModel.updateDigitalMachineField(dKey, field, val);
+                }
+                this._afterFieldSaved();
+            },
+            onDigitalSettingChange: (field, val) => {
+                if (field !== 'defaultReamRoundMode' && (!Number.isFinite(val) || val < 0)) return;
+                this.configModel.updateDigitalSetting(field, val);
+                this._afterFieldSaved();
             }
         });
 

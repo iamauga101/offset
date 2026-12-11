@@ -10,6 +10,7 @@
 
 import { ImpositionModel } from './ImpositionModel.js';
 import { PressCostModel } from './PressCostModel.js';
+import { DigitalCostModel } from './DigitalCostModel.js';
 import { PricingModel } from './PricingModel.js';
 import { clone, formatMoney, formatInt, newId, parseSizeStr } from '../utils/formatters.js';
 
@@ -333,7 +334,7 @@ export class BookEstimatorModel {
 
         const allAlerts = [];
 
-        // 2. Evaluate Cover
+        // 2. Evaluate Cover (Supports Hybrid: Offset + Digital!)
         let coverResult = null;
         if (s.cover.enabled) {
             const cov = s.cover;
@@ -344,7 +345,7 @@ export class BookEstimatorModel {
                 : 0;
             const covInk = cfg.inkLevels.find(l => l.id === cov.inkLevelId) || cfg.inkLevels[0];
 
-            const covParams = {
+            const covOffsetParams = {
                 factoryW_in: Math.max(1, Number(cov.factoryW) || 25),
                 factoryL_in: Math.max(1, Number(cov.factoryL) || 36),
                 paperReamPrice: Math.max(0, Number(cov.paperReamPrice) || 0),
@@ -364,21 +365,59 @@ export class BookEstimatorModel {
                 extraPostPressWasteSheets: Math.max(0, Number(cov.coatingWasteSheets) || 0)
             };
 
-            const covOpt = PressCostModel.optimizeSheetMachine(covParams, cfg);
-            const covIsAuto = cov.machineSelection === 'AUTO' || !cfg.machines[cov.machineSelection];
+            const covDigitalMode = DigitalCostModel.mapOffsetSpecToDigitalMode(covSides, covColorsFront, covColorsBack);
+            const covDigitalParams = {
+                factoryW_in: covOffsetParams.factoryW_in,
+                factoryL_in: covOffsetParams.factoryL_in,
+                paperReamPrice: covOffsetParams.paperReamPrice,
+                reamRoundMode: cfg.digitalSettings?.defaultReamRoundMode || 'exact',
+                effJobW_cm: effCoverW_cm,
+                effJobL_cm: effCoverL_cm,
+                jobQty: bookQty,
+                printMode: covDigitalMode,
+                marginCm: cfg.digitalSettings?.defaultMarginCm ?? 0.4,
+                extraPostPressWasteSheets: Math.min(20, Math.max(0, Number(cov.coatingWasteSheets) || 0))
+            };
+
+            const covOpt = PressCostModel.optimizeSheetMachine(covOffsetParams, cfg);
+            const covDigOpt = DigitalCostModel.optimizeDigitalSheet(covDigitalParams, cfg);
+            const sel = cov.machineSelection || 'AUTO';
 
             let covEval;
-            if (covIsAuto) {
+            if (sel.startsWith('DIG:')) {
+                const dKey = sel.slice(4);
+                const dBest = covDigOpt.rankings.find(r => r.valid && r.machineKey === dKey);
+                covEval = dBest || DigitalCostModel.evaluateSheetOnDigital({
+                    ...covDigitalParams,
+                    machineKey: dKey,
+                    pressW_in: 13,
+                    pressL_in: 19
+                }, cfg);
+            } else if (sel === 'AUTO') {
+                // Hybrid Auto: compare best Offset vs best Digital!
+                const offBest = covOpt.bestOption;
+                const digBest = covDigOpt.bestOption;
+                if (offBest && digBest) {
+                    covEval = digBest.componentTotalCost < offBest.componentTotalCost ? digBest : offBest;
+                } else {
+                    covEval = offBest || digBest || PressCostModel.evaluateSheetOnMachine({
+                        ...covOffsetParams,
+                        machineKey: cfg.machineOrder[0],
+                        pressW_in: cov.pressW,
+                        pressL_in: cov.pressL
+                    }, cfg);
+                }
+            } else if (sel === 'AUTO_OFFSET' || !cfg.machines[sel]) {
                 covEval = covOpt.bestOption || PressCostModel.evaluateSheetOnMachine({
-                    ...covParams,
+                    ...covOffsetParams,
                     machineKey: cfg.machineOrder[0],
                     pressW_in: cov.pressW,
                     pressL_in: cov.pressL
                 }, cfg);
             } else {
                 covEval = PressCostModel.evaluateSheetOnMachine({
-                    ...covParams,
-                    machineKey: cov.machineSelection,
+                    ...covOffsetParams,
+                    machineKey: sel,
                     pressW_in: Math.max(1, Number(cov.pressW) || 18),
                     pressL_in: Math.max(1, Number(cov.pressL) || 25)
                 }, cfg);
@@ -390,21 +429,23 @@ export class BookEstimatorModel {
 
             coverResult = {
                 enabled: true,
-                isAutoMachine: covIsAuto,
+                isAutoMachine: sel === 'AUTO' || sel === 'AUTO_OFFSET',
                 effCoverW_cm,
                 effCoverL_cm,
                 eval: covEval,
-                optimization: covOpt
+                optimization: covOpt,
+                digitalOptimization: covDigOpt
             };
         }
 
-        // 3. Evaluate Each Inner Section
+        // 3. Evaluate Each Inner Section (Supports Hybrid: Offset + Digital!)
         const effPageW_cm = +(jobW + bleed).toFixed(2);
         const effPageL_cm = +(jobL + bleed).toFixed(2);
 
         const sectionResults = s.sections.map((sec, idx) => {
             const inkObj = cfg.inkLevels.find(l => l.id === sec.inkLevelId) || cfg.inkLevels[3] || cfg.inkLevels[0];
-            const secParams = {
+            const secColors = Math.max(1, Number(sec.colors) || 1);
+            const secOffsetParams = {
                 factoryW_in: Math.max(1, Number(sec.factoryW) || 24),
                 factoryL_in: Math.max(1, Number(sec.factoryL) || 35),
                 paperReamPrice: Math.max(0, Number(sec.paperReamPrice) || 0),
@@ -414,7 +455,7 @@ export class BookEstimatorModel {
                 pages: Math.max(2, Math.round(Number(sec.pages) || 16)),
                 bookQty,
                 bindingType: s.bindingType,
-                colors: Math.max(1, Number(sec.colors) || 1),
+                colors: secColors,
                 inkRate: Number(inkObj?.rate) || 15,
                 inkCalcMode: s.inkCalcMode,
                 runningCalcMode: s.runningCalcMode,
@@ -422,21 +463,59 @@ export class BookEstimatorModel {
                 gripperEdge: s.gripperEdge
             };
 
-            const secOpt = PressCostModel.optimizeBookSectionMachine(secParams, cfg);
-            const secIsAuto = sec.machineSelection === 'AUTO' || !cfg.machines[sec.machineSelection];
+            const secDigMode = secColors > 1 ? 'color_color' : 'bw_bw';
+            const secDigitalParams = {
+                factoryW_in: secOffsetParams.factoryW_in,
+                factoryL_in: secOffsetParams.factoryL_in,
+                paperReamPrice: secOffsetParams.paperReamPrice,
+                reamRoundMode: cfg.digitalSettings?.defaultReamRoundMode || 'exact',
+                effPageW_cm,
+                effPageL_cm,
+                pages: secOffsetParams.pages,
+                bookQty,
+                printMode: secDigMode,
+                marginCm: cfg.digitalSettings?.defaultMarginCm ?? 0.4,
+                bindingWasteSheets: cfg.digitalSettings?.defaultBindingWasteSheets ?? 10
+            };
+
+            const secOpt = PressCostModel.optimizeBookSectionMachine(secOffsetParams, cfg);
+            const secDigOpt = DigitalCostModel.optimizeDigitalBookSection(secDigitalParams, cfg);
+            const sel = sec.machineSelection || 'AUTO';
 
             let secEval;
-            if (secIsAuto) {
+            if (sel.startsWith('DIG:')) {
+                const dKey = sel.slice(4);
+                const dBest = secDigOpt.rankings.find(r => r.valid && r.machineKey === dKey);
+                secEval = dBest || DigitalCostModel.evaluateBookSectionOnDigital({
+                    ...secDigitalParams,
+                    machineKey: dKey,
+                    pressW_in: 13,
+                    pressL_in: 19
+                }, cfg);
+            } else if (sel === 'AUTO') {
+                const offBest = secOpt.bestOption;
+                const digBest = secDigOpt.bestOption;
+                if (offBest && digBest) {
+                    secEval = digBest.componentTotalCost < offBest.componentTotalCost ? digBest : offBest;
+                } else {
+                    secEval = offBest || digBest || PressCostModel.evaluateBookSectionOnMachine({
+                        ...secOffsetParams,
+                        machineKey: cfg.machineOrder[0],
+                        pressW_in: sec.pressW,
+                        pressL_in: sec.pressL
+                    }, cfg);
+                }
+            } else if (sel === 'AUTO_OFFSET' || !cfg.machines[sel]) {
                 secEval = secOpt.bestOption || PressCostModel.evaluateBookSectionOnMachine({
-                    ...secParams,
+                    ...secOffsetParams,
                     machineKey: cfg.machineOrder[0],
                     pressW_in: sec.pressW,
                     pressL_in: sec.pressL
                 }, cfg);
             } else {
                 secEval = PressCostModel.evaluateBookSectionOnMachine({
-                    ...secParams,
-                    machineKey: sec.machineSelection,
+                    ...secOffsetParams,
+                    machineKey: sel,
                     pressW_in: Math.max(1, Number(sec.pressW) || 18),
                     pressL_in: Math.max(1, Number(sec.pressL) || 25)
                 }, cfg);
@@ -455,9 +534,10 @@ export class BookEstimatorModel {
             return {
                 section: clone(sec),
                 index: idx,
-                isAutoMachine: secIsAuto,
+                isAutoMachine: sel === 'AUTO' || sel === 'AUTO_OFFSET',
                 eval: secEval,
-                optimization: secOpt
+                optimization: secOpt,
+                digitalOptimization: secDigOpt
             };
         });
 
@@ -654,42 +734,68 @@ export class BookEstimatorModel {
 
         if (s.cover.enabled && coverResult?.eval) {
             const ce = coverResult.eval;
-            componentBlocks.push([
-                `▸ [ส่วนปก]`,
-                `• เครื่องพิมพ์: ${ce.machineName}`,
-                `• กระดาษ: ${s.cover.paperName} (โรงงาน ${s.cover.factoryW}×${s.cover.factoryL}" → แผ่นตัด ${ce.pressW_in}×${ce.pressL_in}" | วาง ${ce.jobsPerPress} ปก/แผ่น)`,
-                `1. ค่ากระดาษ: ${formatMoney(ce.totalPaperCost)}`,
-                `   └ พิมพ์จริง ${formatInt(ce.netPressSheets)} + เผื่อเสีย ${formatInt(ce.totalWasteSheets)} = ${formatInt(ce.totalPressSheets)} แผ่น (เบิก ${ce.billableReams.toFixed(2)} รีม @ ฿${formatInt(s.cover.paperReamPrice)})`,
-                `2. ค่าแม่พิมพ์ (Plate): ${formatMoney(ce.totalPlateCost)}`,
-                `   └ ${ce.selectedPlate.name} × ${ce.totalPlates} แผ่น (@ ฿${formatInt(ce.plateUnitPrice)})`,
-                `3. ค่าพิมพ์ OFFSET (Q = ${formatInt(ce.billableQ)} รอบ): ${formatMoney(ce.totalPressCost)}`,
-                `   └ ตั้งเครื่อง ${formatMoney(ce.setupCost)} + วิ่ง ${formatMoney(ce.runningCost)} + หมึก ${formatMoney(ce.inkCost)}`,
-                `• รวมต้นทุนส่วนปก: ${formatMoney(ce.componentTotalCost)}`
-            ].join('\n'));
+            if (ce.isDigital) {
+                componentBlocks.push([
+                    `▸ [ส่วนปก — DIGITAL: ${ce.machineKey}]`,
+                    `• เครื่องพิมพ์: ${ce.machineName}`,
+                    `• กระดาษ: ${s.cover.paperName} (โรงงาน ${s.cover.factoryW}×${s.cover.factoryL}" → แผ่น Digital ${ce.pressW_in}×${ce.pressL_in}" | วาง ${ce.jobsPerPress} ปก/แผ่น)`,
+                    `1. ค่ากระดาษ: ${formatMoney(ce.totalPaperCost)}`,
+                    `   └ พิมพ์จริง ${formatInt(ce.netPressSheets)} + เผื่อเสีย ${formatInt(ce.totalWasteSheets)} = ${formatInt(ce.totalPressSheets)} แผ่น (${ce.billableReams.toFixed(3)} รีม @ ฿${formatInt(s.cover.paperReamPrice)})`,
+                    `2. ค่าพิมพ์ DIGITAL (ไม่มีเพลท): ${formatMoney(ce.totalPressCost)}`,
+                    `   └ ${formatInt(ce.totalPressSheets)} แผ่น × ${ce.clickFormulaText}`,
+                    `• รวมต้นทุนส่วนปก: ${formatMoney(ce.componentTotalCost)}`
+                ].join('\n'));
+            } else {
+                componentBlocks.push([
+                    `▸ [ส่วนปก — OFFSET: ${ce.machineKey}]`,
+                    `• เครื่องพิมพ์: ${ce.machineName}`,
+                    `• กระดาษ: ${s.cover.paperName} (โรงงาน ${s.cover.factoryW}×${s.cover.factoryL}" → แผ่นตัด ${ce.pressW_in}×${ce.pressL_in}" | วาง ${ce.jobsPerPress} ปก/แผ่น)`,
+                    `1. ค่ากระดาษ: ${formatMoney(ce.totalPaperCost)}`,
+                    `   └ พิมพ์จริง ${formatInt(ce.netPressSheets)} + เผื่อเสีย ${formatInt(ce.totalWasteSheets)} = ${formatInt(ce.totalPressSheets)} แผ่น (เบิก ${ce.billableReams.toFixed(2)} รีม @ ฿${formatInt(s.cover.paperReamPrice)})`,
+                    `2. ค่าแม่พิมพ์ (Plate): ${formatMoney(ce.totalPlateCost)}`,
+                    `   └ ${ce.selectedPlate.name} × ${ce.totalPlates} แผ่น (@ ฿${formatInt(ce.plateUnitPrice)})`,
+                    `3. ค่าพิมพ์ OFFSET (Q = ${formatInt(ce.billableQ)} รอบ): ${formatMoney(ce.totalPressCost)}`,
+                    `   └ ตั้งเครื่อง ${formatMoney(ce.setupCost)} + วิ่ง ${formatMoney(ce.runningCost)} + หมึก ${formatMoney(ce.inkCost)}`,
+                    `• รวมต้นทุนส่วนปก: ${formatMoney(ce.componentTotalCost)}`
+                ].join('\n'));
+            }
         }
 
         sectionResults.forEach((sr, i) => {
             const ev = sr.eval;
             const sec = sr.section;
-            const sp = ev.sigPlan;
-            const sigDesc = [];
-            if (sp.fullSignatures > 0) sigDesc.push(`${sp.fullSignatures} ยกเต็ม`);
-            sp.partialSignatures.forEach(ps => {
-                sigDesc.push(`เศษ ${ps.pages} หน้า ${ps.method === 'workAndTurn' ? 'กลับในตัว' : 'กลับนอก'}`);
-            });
+            if (ev.isDigital) {
+                componentBlocks.push([
+                    `▸ [เนื้อใน #${i + 1}: ${sec.name} — ${sec.pages} หน้า | DIGITAL: ${ev.machineKey}]`,
+                    `• เครื่องพิมพ์: ${ev.machineName}`,
+                    `• กระดาษ: ${sec.paperName} (โรงงาน ${sec.factoryW}×${sec.factoryL}" → แผ่น Digital ${ev.pressW_in}×${ev.pressL_in}" | ${ev.pagesPerSheet} หน้า/แผ่น)`,
+                    `1. ค่ากระดาษ: ${formatMoney(ev.totalPaperCost)}`,
+                    `   └ พิมพ์จริง ${formatInt(ev.totalNetPressSheets)} + เผื่อเสีย/เข้าเล่ม ${formatInt(ev.totalWasteSheets)} = ${formatInt(ev.totalPressSheets)} แผ่น (${ev.billableReams.toFixed(3)} รีม @ ฿${formatInt(sec.paperReamPrice)})`,
+                    `2. ค่าพิมพ์ DIGITAL (ไม่มีเพลท): ${formatMoney(ev.totalPressCost)}`,
+                    `   └ ${formatInt(ev.totalPressSheets)} แผ่น × ${ev.clickFormulaText}`,
+                    `• รวมต้นทุนเนื้อใน #${i + 1}: ${formatMoney(ev.componentTotalCost)}`
+                ].join('\n'));
+            } else {
+                const sp = ev.sigPlan;
+                const sigDesc = [];
+                if (sp.fullSignatures > 0) sigDesc.push(`${sp.fullSignatures} ยกเต็ม`);
+                sp.partialSignatures.forEach(ps => {
+                    sigDesc.push(`เศษ ${ps.pages} หน้า ${ps.method === 'workAndTurn' ? 'กลับในตัว' : 'กลับนอก'}`);
+                });
 
-            componentBlocks.push([
-                `▸ [เนื้อใน #${i + 1}: ${sec.name} — ${sec.pages} หน้า | ${sec.colors} สี]`,
-                `• เครื่องพิมพ์: ${ev.machineName}`,
-                `• กระดาษ: ${sec.paperName} (โรงงาน ${sec.factoryW}×${sec.factoryL}" → แผ่นตัด ${ev.pressW_in}×${ev.pressL_in}" | ${sp.pagesPerFullSig} หน้า/ยก: ${sigDesc.join(' + ')})`,
-                `1. ค่ากระดาษ: ${formatMoney(ev.totalPaperCost)}`,
-                `   └ พิมพ์จริง ${formatInt(ev.totalNetPressSheets)} + เผื่อเสีย/พับ ${formatInt(ev.totalWasteSheets)} = ${formatInt(ev.totalPressSheets)} แผ่น (เบิก ${ev.billableReams.toFixed(2)} รีม @ ฿${formatInt(sec.paperReamPrice)})`,
-                `2. ค่าแม่พิมพ์ (Plate): ${formatMoney(ev.totalPlateCost)}`,
-                `   └ ${ev.selectedPlate.name} × ${ev.totalPlates} แผ่น (@ ฿${formatInt(ev.plateUnitPrice)})`,
-                `3. ค่าพิมพ์ OFFSET (${sp.totalFoldingSigsPerBook} ยก | Q = ${formatInt(ev.billableQPerFullSig)} รอบ/ยก): ${formatMoney(ev.totalPressCost)}`,
-                `   └ ตั้งเครื่อง ${formatMoney(ev.setupCost)} + วิ่ง ${formatMoney(ev.runningCost)} + หมึก ${formatMoney(ev.inkCost)}`,
-                `• รวมต้นทุนเนื้อใน #${i + 1}: ${formatMoney(ev.componentTotalCost)}`
-            ].join('\n'));
+                componentBlocks.push([
+                    `▸ [เนื้อใน #${i + 1}: ${sec.name} — ${sec.pages} หน้า | ${sec.colors} สี | OFFSET: ${ev.machineKey}]`,
+                    `• เครื่องพิมพ์: ${ev.machineName}`,
+                    `• กระดาษ: ${sec.paperName} (โรงงาน ${sec.factoryW}×${sec.factoryL}" → แผ่นตัด ${ev.pressW_in}×${ev.pressL_in}" | ${sp.pagesPerFullSig} หน้า/ยก: ${sigDesc.join(' + ')})`,
+                    `1. ค่ากระดาษ: ${formatMoney(ev.totalPaperCost)}`,
+                    `   └ พิมพ์จริง ${formatInt(ev.totalNetPressSheets)} + เผื่อเสีย/พับ ${formatInt(ev.totalWasteSheets)} = ${formatInt(ev.totalPressSheets)} แผ่น (เบิก ${ev.billableReams.toFixed(2)} รีม @ ฿${formatInt(sec.paperReamPrice)})`,
+                    `2. ค่าแม่พิมพ์ (Plate): ${formatMoney(ev.totalPlateCost)}`,
+                    `   └ ${ev.selectedPlate.name} × ${ev.totalPlates} แผ่น (@ ฿${formatInt(ev.plateUnitPrice)})`,
+                    `3. ค่าพิมพ์ OFFSET (${sp.totalFoldingSigsPerBook} ยก | Q = ${formatInt(ev.billableQPerFullSig)} รอบ/ยก): ${formatMoney(ev.totalPressCost)}`,
+                    `   └ ตั้งเครื่อง ${formatMoney(ev.setupCost)} + วิ่ง ${formatMoney(ev.runningCost)} + หมึก ${formatMoney(ev.inkCost)}`,
+                    `• รวมต้นทุนเนื้อใน #${i + 1}: ${formatMoney(ev.componentTotalCost)}`
+                ].join('\n'));
+            }
         });
 
         const postDetailLines = [];

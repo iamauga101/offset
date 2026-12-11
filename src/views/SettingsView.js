@@ -238,6 +238,57 @@ export class SettingsView {
                 ${machineCardsHtml}
             </div>
 
+            <!-- Digital Machines Settings -->
+            <section class="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border-2 border-teal-200 dark:border-teal-800/70 p-5 sm:p-6 space-y-4">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                        <h3 class="text-sm sm:text-base font-bold text-slate-900 dark:text-white">
+                            <i class="fa-solid fa-bolt text-teal-600 dark:text-teal-400 mr-1.5"></i>ตั้งค่าเครื่องพิมพ์ DIGITAL & ค่ามิเตอร์ประจำปี (บาท/คลิก)
+                        </h3>
+                        <p class="text-xs text-slate-500 dark:text-slate-400">แก้ไขค่าคลิกสี/ขาวดำ และขนาดแผ่นสูงสุด (13×19") มีผลกับโหมด Digital และ Hybrid Book ทันที</p>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+                    ${(config.digitalOrder || []).map(dKey => {
+                        const dm = config.digitalMachines[dKey];
+                        if (!dm) return '';
+                        return `
+                        <div class="min-w-0 p-4 rounded-xl bg-teal-50/40 dark:bg-slate-800/50 border border-teal-200/80 dark:border-slate-700 space-y-3" data-dm-key="${escapeHtml(dKey)}">
+                            <div class="flex items-center justify-between gap-2">
+                                <span class="font-bold text-sm text-teal-900 dark:text-teal-200">${escapeHtml(dKey)}</span>
+                                <span class="text-[10px] px-2 py-0.5 rounded-full ${dm.supportsColor ? 'bg-teal-100 text-teal-800 dark:bg-teal-950 dark:text-teal-300' : 'bg-slate-200 text-slate-700 dark:bg-slate-700 dark:text-slate-200'}">${dm.supportsColor ? 'สี + ขาวดำ' : 'ขาวดำล้วน'}</span>
+                            </div>
+                            <div>
+                                <label class="${LABEL_CLS}">ชื่อเครื่องพิมพ์</label>
+                                <input type="text" data-dm-field="name" value="${escapeHtml(dm.name)}" class="${INPUT_CLS}">
+                            </div>
+                            <div class="grid grid-cols-2 gap-2">
+                                ${dm.supportsColor ? this._numField('ค่าคลิกสี', 'data-dm-field="colorClickRate"', dm.colorClickRate, 0.05, '฿/คลิก') : '<div><label class="' + LABEL_CLS + '">ค่าคลิกสี</label><div class="py-2 text-xs text-slate-400">ไม่รองรับสี</div></div>'}
+                                ${this._numField('ค่าคลิกขาวดำ', 'data-dm-field="bwClickRate"', dm.bwClickRate, 0.01, '฿/คลิก')}
+                                ${this._numField('สูงสุด (กว้าง)', 'data-dm-field="maxSheetW"', dm.maxSheetW, 0.5, 'นิ้ว')}
+                                ${this._numField('สูงสุด (ยาว)', 'data-dm-field="maxSheetL"', dm.maxSheetL, 0.5, 'นิ้ว')}
+                                ${this._numField('เผื่อเสียวิ่ง', 'data-dm-field="defaultWastePct"', dm.defaultWastePct, 0.5, '%')}
+                                ${this._numField('เผื่อเทสต์สี', 'data-dm-field="defaultSetupWasteSheets"', dm.defaultSetupWasteSheets, 1, 'แผ่น')}
+                            </div>
+                        </div>`;
+                    }).join('')}
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2 border-t border-slate-100 dark:border-slate-800">
+                    ${this._numField('ขอบพิมพ์ไม่ได้เริ่มต้น (ต่อด้าน)', 'data-ds-field="defaultMarginCm"', config.digitalSettings.defaultMarginCm, 0.1, 'ซม.')}
+                    ${this._numField('เผื่อเสียเข้าเล่ม Digital', 'data-ds-field="defaultBindingWasteSheets"', config.digitalSettings.defaultBindingWasteSheets, 1, 'แผ่น')}
+                    <div>
+                        <label class="${LABEL_CLS}">การคิดกระดาษ Digital เริ่มต้น</label>
+                        <select data-ds-field="defaultReamRoundMode" class="${INPUT_CLS}">
+                            <option value="exact" ${config.digitalSettings.defaultReamRoundMode === 'exact' ? 'selected' : ''}>คิดตามแผ่นจริง (หาร 500)</option>
+                            <option value="half" ${config.digitalSettings.defaultReamRoundMode === 'half' ? 'selected' : ''}>ปัดทีละ 0.5 รีม</option>
+                            <option value="full" ${config.digitalSettings.defaultReamRoundMode === 'full' ? 'selected' : ''}>ปัดเต็มรีม</option>
+                        </select>
+                    </div>
+                </div>
+            </section>
+
             <!-- Paper Catalog -->
             <section class="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-800 p-5 sm:p-6">
                 <div class="flex items-center justify-between mb-1">
@@ -381,6 +432,22 @@ export class SettingsView {
             const bKey = el.closest('[data-bind-key]').dataset.bindKey;
             el.addEventListener('input', () => {
                 this.handlers.onBindingTypeChange?.(bKey, el.dataset.bindField, Number(el.value));
+            });
+        });
+
+        // Digital machines & settings
+        this.mountEl.querySelectorAll('[data-dm-field]').forEach(el => {
+            const dKey = el.closest('[data-dm-key]').dataset.dmKey;
+            const field = el.dataset.dmField;
+            el.addEventListener('input', () => {
+                this.handlers.onDigitalMachineChange?.(dKey, field, field === 'name' ? el.value : Number(el.value));
+            });
+        });
+        this.mountEl.querySelectorAll('[data-ds-field]').forEach(el => {
+            const field = el.dataset.dsField;
+            const isSel = el.tagName === 'SELECT';
+            el.addEventListener(isSel ? 'change' : 'input', () => {
+                this.handlers.onDigitalSettingChange?.(field, isSel ? el.value : Number(el.value));
             });
         });
     }

@@ -533,12 +533,24 @@ export class BookView {
     }
 
     _buildMachineOptionsHtml(selectedVal, config) {
-        const auto = `<option value="AUTO" ${selectedVal === 'AUTO' ? 'selected' : ''}>✨ เลือกเครื่องคุ้มสุดอัตโนมัติ (Auto-Optimize)</option>`;
-        const list = config.machineOrder.map(k => {
+        const autoHybrid = `<option value="AUTO" ${selectedVal === 'AUTO' ? 'selected' : ''}>✨ คุ้มสุดอัตโนมัติ (เทียบ Offset + Digital)</option>`;
+        const autoOffset = `<option value="AUTO_OFFSET" ${selectedVal === 'AUTO_OFFSET' ? 'selected' : ''}>✨ คุ้มสุดเฉพาะ Offset</option>`;
+        const offsetOpts = config.machineOrder.map(k => {
             const m = config.machines[k];
             return `<option value="${escapeHtml(k)}" ${selectedVal === k ? 'selected' : ''}>${m.no}. ${escapeHtml(m.name)}</option>`;
         }).join('');
-        return auto + list;
+        const digitalOpts = (config.digitalOrder || []).map(k => {
+            const dm = config.digitalMachines?.[k];
+            if (!dm) return '';
+            const val = `DIG:${k}`;
+            return `<option value="${escapeHtml(val)}" ${selectedVal === val ? 'selected' : ''}>⚡ ${escapeHtml(dm.name)}</option>`;
+        }).join('');
+
+        return `
+            <optgroup label="เลือกอัตโนมัติ (Auto-Optimize)">${autoHybrid}${autoOffset}</optgroup>
+            <optgroup label="เครื่องพิมพ์ OFFSET">${offsetOpts}</optgroup>
+            <optgroup label="เครื่องพิมพ์ DIGITAL (ผสมในเล่มได้ — ไม่มีเพลท)">${digitalOpts}</optgroup>
+        `;
     }
 
     _buildInkOptionsHtml(selectedId, config) {
@@ -857,8 +869,12 @@ export class BookView {
                 covBanner.innerHTML = `<span class="text-rose-600 font-semibold">⚠️ ปกกางออก (${result.effCoverW_cm}×${result.effCoverL_cm} ซม. รวมเจี๊ยน) ใหญ่เกินแผ่นพิมพ์</span>`;
             } else {
                 const ce = result.coverResult.eval;
-                covBanner.innerHTML = `
-                    <div class="flex flex-wrap items-center justify-between gap-2">
+                covBanner.innerHTML = ce.isDigital
+                    ? `<div class="flex flex-wrap items-center justify-between gap-2">
+                        <span><span class="px-1.5 py-0.5 rounded bg-teal-600 text-white text-[10px] font-bold mr-1">DIGITAL</span><strong>${escapeHtml(ce.machineName)}</strong> (${ce.pressW_in}×${ce.pressL_in}") • วาง <strong>${ce.jobsPerPress} ปก/แผ่น</strong> • ไม่มีเพลท • ${formatInt(ce.totalPressSheets)} แผ่น × ${ce.clickFormulaText}</span>
+                        <span class="font-bold text-teal-700 dark:text-teal-300">ทุนปกรวม ${formatMoney(ce.componentTotalCost)}</span>
+                    </div>`
+                    : `<div class="flex flex-wrap items-center justify-between gap-2">
                         <span><strong>${escapeHtml(ce.machineName)}</strong> (${ce.pressW_in}×${ce.pressL_in}") • วางได้ <strong>${ce.jobsPerPress} ปก/แผ่น</strong> • เพลท ${ce.totalPlates} แผ่น • กระดาษ ${ce.billableReams.toFixed(2)} รีม (${formatInt(ce.totalPressSheets)} แผ่นพิมพ์)</span>
                         <span class="font-bold text-indigo-700 dark:text-indigo-300">ทุนปกรวม ${formatMoney(ce.componentTotalCost)}</span>
                     </div>`;
@@ -872,6 +888,21 @@ export class BookView {
             const ev = sr.eval;
             if (!ev.valid) {
                 box.innerHTML = `<span class="text-rose-600 font-semibold">⚠️ ${escapeHtml(ev.reason || 'คำนวณไม่ได้')}</span>`;
+                return;
+            }
+            if (ev.isDigital) {
+                box.innerHTML = `
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                            <span class="px-1.5 py-0.5 rounded bg-teal-600 text-white text-[10px] font-bold mr-1">DIGITAL</span>
+                            <strong>${escapeHtml(ev.machineName)}</strong> (${ev.pressW_in}×${ev.pressL_in}") • <strong>${ev.pagesPerSheet} หน้า/แผ่น</strong> • ไม่มีเพลท
+                            <div class="text-[11px] text-slate-600 dark:text-slate-300 mt-0.5">
+                                แผ่นพิมพ์สุทธิ ${formatInt(ev.totalPressSheets)} แผ่น × ${ev.clickFormulaText} • กระดาษ ${ev.billableReams.toFixed(3)} รีม
+                            </div>
+                        </div>
+                        <div class="font-bold text-teal-700 dark:text-teal-300">${formatMoney(ev.componentTotalCost)}</div>
+                    </div>
+                `;
                 return;
             }
             const sp = ev.sigPlan;
@@ -931,10 +962,24 @@ export class BookView {
         const cardsHtml = [];
         const covEv = result.coverResult?.eval;
         if (state.cover.enabled && covEv) {
-            cardsHtml.push(`
+            cardsHtml.push(covEv.isDigital ? `
+                <div class="p-3 rounded-xl bg-teal-50/50 dark:bg-teal-950/30 border border-teal-200/70 dark:border-teal-800/60 space-y-1.5">
+                    <div class="flex justify-between font-bold text-teal-900 dark:text-teal-200 text-sm">
+                        <span>▸ ส่วนปก (⚡ DIGITAL: ${escapeHtml(covEv.machineKey)})</span>
+                        <span>${formatMoney(covEv.componentTotalCost)}</span>
+                    </div>
+                    <div class="text-[11px] text-slate-600 dark:text-slate-300">
+                        ${escapeHtml(state.cover.paperName)} (${state.cover.factoryW}×${state.cover.factoryL}" → ${covEv.pressW_in}×${covEv.pressL_in}" • วาง ${covEv.jobsPerPress} ปก/แผ่น)
+                    </div>
+                    <div class="pl-2.5 border-l-2 border-teal-300 dark:border-teal-700 space-y-1 text-[11px] text-slate-700 dark:text-slate-200">
+                        <div class="flex justify-between"><span>1. ค่ากระดาษ (${covEv.billableReams.toFixed(3)} รีม • ${formatInt(covEv.totalPressSheets)} แผ่น):</span><span class="font-medium">${formatMoney(covEv.totalPaperCost)}</span></div>
+                        <div class="flex justify-between"><span>2. ค่าพิมพ์ DIGITAL (${formatInt(covEv.totalPressSheets)} แผ่น × ${covEv.clickFormulaText}):</span><span class="font-medium">${formatMoney(covEv.totalPressCost)}</span></div>
+                    </div>
+                </div>
+            ` : `
                 <div class="p-3 rounded-xl bg-indigo-50/50 dark:bg-indigo-950/30 border border-indigo-200/70 dark:border-indigo-800/60 space-y-1.5">
                     <div class="flex justify-between font-bold text-indigo-900 dark:text-indigo-200 text-sm">
-                        <span>▸ ส่วนปก (${escapeHtml(covEv.machineKey)})</span>
+                        <span>▸ ส่วนปก (OFFSET: ${escapeHtml(covEv.machineKey)})</span>
                         <span>${formatMoney(covEv.componentTotalCost)}</span>
                     </div>
                     <div class="text-[11px] text-slate-600 dark:text-slate-300">
@@ -953,6 +998,24 @@ export class BookView {
         result.sectionResults.forEach((sr, i) => {
             const ev = sr.eval;
             const sec = sr.section;
+            if (ev.isDigital) {
+                cardsHtml.push(`
+                    <div class="p-3 rounded-xl bg-teal-50/50 dark:bg-teal-950/30 border border-teal-200/70 dark:border-teal-800/60 space-y-1.5">
+                        <div class="flex justify-between font-bold text-teal-900 dark:text-teal-200 text-sm">
+                            <span>▸ เนื้อใน #${i + 1}: ${escapeHtml(sec.name)} (⚡ DIGITAL: ${ev.machineKey})</span>
+                            <span>${formatMoney(ev.componentTotalCost)}</span>
+                        </div>
+                        <div class="text-[11px] text-slate-600 dark:text-slate-300">
+                            ${sec.pages} หน้า • ${ev.printModeLabel} • ${escapeHtml(sec.paperName)} (${sec.factoryW}×${sec.factoryL}" → ${ev.pressW_in}×${ev.pressL_in}" • ${ev.pagesPerSheet} หน้า/แผ่น)
+                        </div>
+                        <div class="pl-2.5 border-l-2 border-teal-300 dark:border-teal-700 space-y-1 text-[11px] text-slate-700 dark:text-slate-200">
+                            <div class="flex justify-between"><span>1. ค่ากระดาษ (${ev.billableReams.toFixed(3)} รีม • ${formatInt(ev.totalPressSheets)} แผ่น):</span><span class="font-medium">${formatMoney(ev.totalPaperCost)}</span></div>
+                            <div class="flex justify-between"><span>2. ค่าพิมพ์ DIGITAL (${formatInt(ev.totalPressSheets)} แผ่น × ${ev.clickFormulaText}):</span><span class="font-medium">${formatMoney(ev.totalPressCost)}</span></div>
+                        </div>
+                    </div>
+                `);
+                return;
+            }
             const sp = ev.sigPlan;
             const sigDesc = [];
             if (sp.fullSignatures > 0) sigDesc.push(`${sp.fullSignatures} ยกเต็ม`);

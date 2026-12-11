@@ -37,10 +37,11 @@ export class CanvasLayoutView {
 
         const sheetHorizCm = layout.sheetHoriz || 63.5;
         const sheetVertCm = layout.sheetVert || 45.72;
-        const gripperCm = layout.gripperCm || 0;
+        const marginAllCm = layout.marginAllSidesCm || 0;
+        const gripperCm = marginAllCm > 0 ? 0 : (layout.gripperCm || 0);
         const gripOnShort = layout.gripperEdge === 'short';
-        const printableVertCm = layout.printableVert || (sheetVertCm - gripperCm);
-        const printableHorizCm = layout.printableHoriz || sheetHorizCm;
+        const printableVertCm = layout.printableVert || (sheetVertCm - gripperCm - marginAllCm * 2);
+        const printableHorizCm = layout.printableHoriz || (sheetHorizCm - marginAllCm * 2);
 
         const cols = layout.cols || 0;
         const rows = layout.rows || 0;
@@ -78,8 +79,17 @@ export class CanvasLayoutView {
         ctx.lineWidth = 1.5;
         ctx.strokeRect(startX, startY, drawSheetW, drawSheetH);
 
-        // Gripper area
-        if (gripperPx > 0 && gripOnShort) {
+        // Digital 4-side margin OR Offset Gripper area
+        if (marginAllCm > 0) {
+            const mPx = marginAllCm * scale;
+            ctx.save();
+            ctx.strokeStyle = isDark ? '#2dd4bf' : '#0d9488';
+            ctx.lineWidth = 1.2;
+            ctx.setLineDash([4, 3]);
+            ctx.strokeRect(startX + mPx, startY + mPx, Math.max(2, drawSheetW - mPx * 2), Math.max(2, drawSheetH - mPx * 2));
+            ctx.setLineDash([]);
+            ctx.restore();
+        } else if (gripperPx > 0 && gripOnShort) {
             const gripperLeftX = startX + drawSheetW - gripperPx;
             ctx.fillStyle = isDark ? 'rgba(244, 63, 94, 0.22)' : 'rgba(244, 63, 94, 0.14)';
             ctx.fillRect(gripperLeftX, startY + 1, gripperPx - 1, drawSheetH - 2);
@@ -112,8 +122,13 @@ export class CanvasLayoutView {
             const totalBlockW = cols * itemW_px;
             const totalBlockH = rows * itemH_px;
 
-            const blockStartX = startX + Math.max(0, ((gripOnShort ? printableW_px : drawSheetW) - totalBlockW) / 2);
-            const blockStartY = startY + Math.max(0, (printableH_px - totalBlockH) / 2);
+            const mPx = marginAllCm * scale;
+            const blockStartX = marginAllCm > 0
+                ? startX + mPx + Math.max(0, (printableW_px - totalBlockW) / 2)
+                : startX + Math.max(0, ((gripOnShort ? printableW_px : drawSheetW) - totalBlockW) / 2);
+            const blockStartY = marginAllCm > 0
+                ? startY + mPx + Math.max(0, (printableH_px - totalBlockH) / 2)
+                : startY + Math.max(0, (printableH_px - totalBlockH) / 2);
 
             let drawn = 0;
             for (let r = 0; r < rows; r++) {
@@ -215,12 +230,14 @@ export class CanvasLayoutView {
         );
         ctx.restore();
 
-        ctx.fillStyle = isDark ? '#fda4af' : '#be123c';
+        ctx.fillStyle = marginAllCm > 0 ? (isDark ? '#5eead4' : '#0f766e') : (isDark ? '#fda4af' : '#be123c');
         ctx.font = '500 9.5px Prompt, sans-serif';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'top';
         ctx.fillText(
-            `กริปเปอร์ ${gripperCm.toFixed(1)} ซม. (ด้าน${gripOnShort ? 'สั้น' : 'ยาว'}) • วางเรียง ${cols} คอลัมน์ × ${rows} แถว`,
+            marginAllCm > 0
+                ? `ขอบพิมพ์ไม่ได้ ${marginAllCm.toFixed(1)} ซม./ด้าน (Digital) • วางเรียง ${cols} คอลัมน์ × ${rows} แถว`
+                : `กริปเปอร์ ${gripperCm.toFixed(1)} ซม. (ด้าน${gripOnShort ? 'สั้น' : 'ยาว'}) • วางเรียง ${cols} คอลัมน์ × ${rows} แถว`,
             startX + drawSheetW / 2,
             startY + drawSheetH + 5
         );
